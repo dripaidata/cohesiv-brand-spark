@@ -82,6 +82,18 @@ export interface AccountsResult {
   accounts: ConnectedAccount[];
 }
 
+const PREVIEW_ORIGIN = "https://preview--cohesiv-brand-spark.lovable.app";
+
+/**
+ * Where GitHub sign-in works. Lovable's editor runs the site at temporary addresses that the backend
+ * and GitHub don't accept, so from there people are sent to the project's fixed preview address.
+ */
+export function signInOrigin() {
+  const { hostname, origin } = window.location;
+  const editor = hostname.endsWith(".lovableproject.com") || /^id-preview.*\.lovable\.app$/.test(hostname);
+  return editor ? PREVIEW_ORIGIN : origin;
+}
+
 export const callbackUrl = () => `${window.location.origin}/compiled/callback`;
 
 function newState() {
@@ -97,7 +109,14 @@ export async function startCompiled(): Promise<{ authorizeUrl: string; installUr
   const { data, error } = await supabase.functions.invoke("github-compiled", {
     body: { action: "start", redirectUri: callbackUrl(), state },
   });
-  if (error || !data?.authorizeUrl) throw new Error("Could not start GitHub sign-in");
+  if (error || !data?.authorizeUrl) {
+    const reason = await failureReason(error, data);
+    throw new Error(
+      reason === "Redirect not allowed"
+        ? "GitHub sign-in doesn't work from this address. Go to dripaidata.com/compiled."
+        : reason,
+    );
+  }
   return data;
 }
 

@@ -161,3 +161,44 @@ test("if making the images takes too long, one more click shares them", async ({
   await expect.poll(() => shared(page)).toEqual([10]);
   await expect(page.getByRole("button", { name: "Share", exact: true })).toBeVisible();
 });
+
+// Lovable's editor runs the site at temporary addresses that GitHub sign-in does not accept.
+const EDITOR = "https://id-preview--00000000-0000-0000-0000-000000000000.lovable.app";
+const PREVIEW = "https://preview--cohesiv-brand-spark.lovable.app";
+
+/** Serves the local site at Lovable's addresses. */
+async function serveAtLovable(page: Page) {
+  await page.context().route(/^https:\/\/[^/]+\.lovable\.app\//, async (route) => {
+    const url = new URL(route.request().url());
+    const response = await route.fetch({ url: `${test.info().project.use.baseURL}${url.pathname}${url.search}` });
+    return route.fulfill({ response });
+  });
+}
+
+test("opening Compiled at the editor's address moves to the preview address", async ({ page }) => {
+  await serveAtLovable(page);
+  await page.goto(`${EDITOR}/compiled`);
+  await expect(page).toHaveURL(`${PREVIEW}/compiled`);
+  await expect(page.getByRole("button", { name: "Sign in with GitHub" })).toBeVisible();
+});
+
+test("pressing sign in inside the editor opens the preview address", async ({ page }) => {
+  await serveAtLovable(page);
+  await page.goto("/");
+  await page.setContent(`<iframe src="${EDITOR}/compiled" width="1200" height="800"></iframe>`);
+  const frame = page.frameLocator("iframe");
+  await frame.getByLabel("Email", { exact: true }).first().fill("person@example.com");
+  const [tab] = await Promise.all([
+    page.waitForEvent("popup"),
+    frame.getByRole("button", { name: "Sign in with GitHub" }).click(),
+  ]);
+  await expect(tab).toHaveURL(`${PREVIEW}/compiled`);
+});
+
+test("a refused address says so", async ({ page }) => {
+  await page.route("**/functions/v1/github-compiled", (route) =>
+    route.fulfill({ status: 400, json: { error: "Redirect not allowed" }, headers: { "Access-Control-Allow-Origin": "*" } }),
+  );
+  await connect(page);
+  await expect(page.getByText("GitHub sign-in doesn't work from this address. Go to dripaidata.com/compiled.")).toBeVisible();
+});
