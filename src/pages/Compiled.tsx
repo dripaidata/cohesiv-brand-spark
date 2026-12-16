@@ -6,13 +6,13 @@ import Navbar from "@/components/site/Navbar";
 import Footer from "@/components/site/Footer";
 import Seo from "@/components/site/Seo";
 import { ROUTE_SEO } from "@/seo/routes";
-import { rememberEmail, startCompiled } from "@/lib/compiled";
+import { rememberEmail, setMode, startCompiled } from "@/lib/compiled";
 
 const emailSchema = z.string().trim().email("Please enter a valid email").max(255);
 
 const steps = [
   { n: "01", title: "Leave your email", body: "So we can send you next year's edition." },
-  { n: "02", title: "Sign in with GitHub", body: "Pick the repos you want counted. Public, private or both." },
+  { n: "02", title: "Sign in with GitHub", body: "Connect your personal account and any organizations you build in. Pick all repos or just some." },
   { n: "03", title: "Get your story", body: "Your year in cards: rhythm, streaks, shipping speed and your builder type." },
 ];
 
@@ -30,6 +30,7 @@ const Compiled = () => {
     setBusy(true);
     try {
       rememberEmail(parsed.data);
+      setMode("accounts");
       const { authorizeUrl } = await startCompiled();
       window.location.assign(authorizeUrl);
     } catch {

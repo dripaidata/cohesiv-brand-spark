@@ -4,8 +4,20 @@ import Navbar from "@/components/site/Navbar";
 import Footer from "@/components/site/Footer";
 import Seo from "@/components/site/Seo";
 import CompiledStory from "@/components/compiled/CompiledStory";
+import RepoPicker from "@/components/compiled/RepoPicker";
 import { ROUTE_SEO } from "@/seo/routes";
-import { checkState, finishCompiled, rememberedEmail, startCompiled, type CompiledResult } from "@/lib/compiled";
+import {
+  checkState,
+  currentMode,
+  finishCompiled,
+  listAccounts,
+  rememberedEmail,
+  savePicked,
+  setMode,
+  startCompiled,
+  type AccountsResult,
+  type CompiledResult,
+} from "@/lib/compiled";
 
 const LOADING_LINES = [
   "Counting your commits...",
@@ -15,11 +27,13 @@ const LOADING_LINES = [
   "Picking your builder type...",
 ];
 
-type Phase = "loading" | "done" | "install" | "error";
+type Phase = "loading" | "accounts" | "done" | "install" | "error";
 
 const CompiledCallback = () => {
   const [phase, setPhase] = useState<Phase>("loading");
   const [result, setResult] = useState<CompiledResult | null>(null);
+  const [connected, setConnected] = useState<AccountsResult | null>(null);
+  const [mode] = useState(currentMode);
   const [message, setMessage] = useState("");
   const [line, setLine] = useState(0);
   const ran = useRef(false);
@@ -36,13 +50,27 @@ const CompiledCallback = () => {
     const params = new URLSearchParams(window.location.search);
     const code = params.get("code");
     const state = params.get("state");
+    const fromInstall = !!params.get("installation_id") || !!params.get("setup_action");
     // Drop the one-time code from the address bar.
     window.history.replaceState(null, "", "/compiled/callback");
 
     const email = rememberedEmail();
-    if (!code || !email || !checkState(state)) {
+    if (!code || !email || !checkState(state, fromInstall)) {
       setMessage("This sign-in link has expired. Please start again.");
       setPhase("error");
+      return;
+    }
+
+    if (currentMode() === "accounts") {
+      listAccounts(code, email)
+        .then((r) => {
+          setConnected(r);
+          setPhase("accounts");
+        })
+        .catch((err: Error) => {
+          setMessage(err.message || "Something went wrong. Please try again.");
+          setPhase("error");
+        });
       return;
     }
 
@@ -59,8 +87,22 @@ const CompiledCallback = () => {
 
   const pickRepos = async () => {
     try {
+      setMode("accounts");
       const { installUrl } = await startCompiled();
       window.location.assign(installUrl);
+    } catch {
+      setMessage("We couldn't reach GitHub. Please try again.");
+      setPhase("error");
+    }
+  };
+
+  const buildRecap = async (repos: string[]) => {
+    try {
+      savePicked(repos);
+      setMode("build");
+      setPhase("loading");
+      const { authorizeUrl } = await startCompiled();
+      window.location.assign(authorizeUrl);
     } catch {
       setMessage("We couldn't reach GitHub. Please try again.");
       setPhase("error");
@@ -72,7 +114,18 @@ const CompiledCallback = () => {
       <Seo {...ROUTE_SEO["/compiled/callback"]} />
       <Navbar />
       <main className="py-20 md:py-28">
-        {phase === "loading" && (
+        {phase === "loading" && mode === "accounts" && (
+          <div className="container-wide max-w-xl text-center">
+            <div className="mx-auto h-12 w-12 animate-spin rounded-full border-2 border-cyan-soft border-t-cyan" />
+            <p className="display-serif mt-8 text-4xl">Checking your connected accounts...</p>
+          </div>
+        )}
+
+        {phase === "accounts" && connected && (
+          <RepoPicker accounts={connected.accounts} onAddAccount={pickRepos} onBuild={buildRecap} />
+        )}
+
+        {phase === "loading" && mode === "build" && (
           <div className="container-wide max-w-xl text-center">
             <div className="mx-auto h-12 w-12 animate-spin rounded-full border-2 border-cyan-soft border-t-cyan" />
             <p className="display-serif mt-8 text-4xl">{LOADING_LINES[line]}</p>
