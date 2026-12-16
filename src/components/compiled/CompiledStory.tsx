@@ -5,32 +5,93 @@ import { toPng } from "html-to-image";
 import logo from "@/assets/logo-full.png";
 import {
   MONTHS,
+  MONTH_NAMES,
   WEEKDAYS,
   hourLabel,
+  longDate,
   mergeTimeLabel,
   prettyDate,
   type CompiledResult,
 } from "@/lib/compiled";
 
-type CardDef = { key: string; eyebrow: string; dark?: boolean; body: ReactNode };
+type Tone = "plain" | "dark" | "cyan" | "amber";
+type CardDef = { key: string; eyebrow: string; tone?: Tone; body: ReactNode };
 
-const Big = ({ children }: { children: ReactNode }) => (
-  <p className="display-serif text-7xl leading-none text-navy-ink">{children}</p>
+const TONES: Record<Tone, { card: string; accent: string }> = {
+  plain: { card: "border-border bg-card text-foreground", accent: "text-[hsl(187_100%_27%)]" },
+  dark: { card: "border-navy-ink bg-navy-ink text-primary-foreground", accent: "text-cyan" },
+  cyan: { card: "border-border bg-cyan-soft text-foreground", accent: "text-[hsl(187_100%_27%)]" },
+  amber: { card: "border-border bg-[hsl(42_90%_92%)] text-foreground", accent: "text-[hsl(36_80%_28%)]" },
+};
+
+const Big = ({ tone = "plain", children }: { tone?: Tone; children: ReactNode }) => (
+  <p className={`display-serif text-8xl leading-none ${TONES[tone].accent}`}>{children}</p>
 );
 
-const Bars = ({ values, labels, highlight }: { values: number[]; labels: string[]; highlight?: number | null }) => {
+const Title = ({ children }: { children: ReactNode }) => (
+  <h3 className="display-serif text-4xl leading-tight">{children}</h3>
+);
+
+const Em = ({ tone = "plain", children }: { tone?: Tone; children: ReactNode }) => (
+  <em className={TONES[tone].accent}>{children}</em>
+);
+
+const Lead = ({ children }: { children: ReactNode }) => <p className="text-xl leading-snug">{children}</p>;
+
+const Note = ({ dark, children }: { dark?: boolean; children: ReactNode }) => (
+  <p className={dark ? "text-primary-foreground/75" : "text-muted-foreground"}>{children}</p>
+);
+
+/** Two-by-two numbers, as on the first and last cards. */
+const Numbers = ({ items }: { items: [string, string][] }) => (
+  <div className="grid grid-cols-2 gap-4 rounded border border-cyan/40 p-4">
+    {items.map(([value, label]) => (
+      <div key={label}>
+        <p className="display-serif text-4xl leading-none text-cyan">{value}</p>
+        <p className="mt-1 text-sm text-primary-foreground/75">{label}</p>
+      </div>
+    ))}
+  </div>
+);
+
+const Bars = ({ values, labels, highlight, height }: { values: number[]; labels?: string[]; highlight: number | null; height: number }) => {
   const max = Math.max(1, ...values);
   return (
-    <div className="mt-auto flex h-36 items-end gap-1">
+    <div className="flex items-end gap-1">
       {values.map((v, i) => (
         <div key={i} className="flex flex-1 flex-col items-center gap-1">
           <div
-            className={`w-full rounded-sm ${i === highlight ? "bg-cyan" : "bg-cyan-soft"}`}
-            style={{ height: `${Math.max(2, (v / max) * 120)}px` }}
-            title={`${labels[i]}: ${v}`}
+            className={`w-full rounded-t-sm ${i === highlight ? "bg-[hsl(187_100%_27%)]" : "bg-cyan"}`}
+            style={{ height: `${Math.max(2, (v / max) * height)}px` }}
           />
-          <span className="font-mono text-[9px] text-muted-foreground">{labels[i]}</span>
+          {labels && <span className="font-mono text-[11px] text-muted-foreground">{labels[i]}</span>}
         </div>
+      ))}
+    </div>
+  );
+};
+
+const Row = ({ label, value, width }: { label: string; value: string; width: number }) => (
+  <div>
+    <div className="flex justify-between text-[15px]">
+      <span>{label}</span>
+      <span>{value}</span>
+    </div>
+    <div className="mt-1 h-2.5 rounded-sm bg-secondary">
+      <div className="h-2.5 rounded-sm bg-[hsl(187_100%_27%)]" style={{ width: `${width}%` }} />
+    </div>
+  </div>
+);
+
+/** The streak as a small calendar, starting on the right weekday. Long streaks use more, smaller squares. */
+const StreakCalendar = ({ days, start }: { days: number; start: string }) => {
+  const before = (new Date(`${start}T12:00:00Z`).getUTCDay() + 6) % 7;
+  const weeks = Math.ceil((before + days) / 7);
+  const columns = weeks <= 5 ? 7 : weeks <= 20 ? 14 : 28;
+  return (
+    <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, width: weeks <= 5 ? "78%" : "100%" }}>
+      {Array.from({ length: Math.ceil((before + days) / columns) * columns }, (_, i) => (
+        <div key={i} className={`aspect-square rounded-sm ${i >= before && i < before + days ? "bg-cyan" : "bg-background"}`} />
       ))}
     </div>
   );
@@ -52,19 +113,17 @@ const StoryCard = ({
 }) => (
   <article
     ref={cardRef}
-    className={`flex h-[560px] w-[85vw] max-w-[380px] flex-col rounded border p-8 ${
-      def.dark ? "border-navy-ink bg-navy-ink text-primary-foreground" : "border-border bg-card text-foreground"
-    }`}
+    className={`flex h-[640px] w-[86vw] max-w-[400px] flex-col rounded border p-7 ${TONES[def.tone ?? "plain"].card}`}
   >
-    <p className={`eyebrow ${def.dark ? "text-cyan" : "text-[hsl(187_100%_27%)]"}`}>{def.eyebrow}</p>
-    <div className="mt-6 flex min-h-0 flex-1 flex-col">{def.body}</div>
+    <p className={`eyebrow ${TONES[def.tone ?? "plain"].accent}`}>{def.eyebrow}</p>
+    <div className="mt-5 flex min-h-0 flex-1 flex-col gap-5">{def.body}</div>
     <div className="mt-6 flex items-center justify-between">
       <img
         src={logo}
         alt="Drip AI & Data"
-        className={`h-8 w-auto ${def.dark ? "rounded-sm bg-background/95 px-1.5 py-1" : ""}`}
+        className={`h-11 w-auto ${def.tone === "dark" ? "rounded-sm bg-background/95 px-1.5 py-1" : ""}`}
       />
-      <span className={`font-mono text-[10px] ${def.dark ? "text-primary-foreground/60" : "text-muted-foreground"}`}>
+      <span className={`font-mono text-[10px] ${def.tone === "dark" ? "text-primary-foreground/60" : "text-muted-foreground"}`}>
         {year} compiled · {index + 1}/{total}
       </span>
     </div>
@@ -83,181 +142,290 @@ const CompiledStory = ({ data }: { data: CompiledResult }) => {
   const cardEls = useRef<(HTMLElement | null)[]>([]);
   const s = data.stats!;
   const first = (data.user.name ?? data.user.login).split(" ")[0];
+  const perDay = s.activeDays ? Math.round(s.commits / s.activeDays) : 0;
+  const weekdayMax = Math.max(1, ...s.weekday);
+  // The four busiest days of the week, in week order.
+  const topWeekdays = s.weekday
+    .map((commits, day) => ({ commits, day }))
+    .sort((a, b) => b.commits - a.commits)
+    .slice(0, 4)
+    .sort((a, b) => a.day - b.day);
+  const nextDays = s.nextDays ?? [];
+  const org = s.orgPct ?? 0;
+  const merge = mergeTimeLabel(s.prs.medianMergeMinutes);
+  const count = (n: number, one: string) => `${n.toLocaleString()} ${n === 1 ? one : `${one}s`}`;
 
   const cards: CardDef[] = [
     {
       key: "intro",
-      eyebrow: `${data.year}, compiled`,
-      dark: true,
+      eyebrow: `${data.year} compiled`,
+      tone: "dark",
       body: (
         <>
-          {data.user.avatarUrl && (
-            <img
-              src={data.user.avatarUrl}
-              alt=""
-              crossOrigin="anonymous"
-              className="h-16 w-16 rounded-full border-2 border-cyan"
-            />
-          )}
-          <h2 className="display-serif mt-8 text-6xl leading-[0.95]">
-            {first}, here's your year <em className="text-cyan">in code.</em>
+          <h2 className="display-serif text-5xl leading-none">
+            {first}'s year <Em tone="dark">in code</Em>
           </h2>
-        </>
-      ),
-    },
-    {
-      key: "headline",
-      eyebrow: "The headline",
-      body: (
-        <>
-          <Big>{s.commits.toLocaleString()}</Big>
-          <p className="mt-3 text-lg">commits</p>
-          <p className="mt-8 text-muted-foreground">
-            Across <b className="text-foreground">{s.activeDays}</b> days and{" "}
-            <b className="text-foreground">{s.repos}</b> {s.repos === 1 ? "repo" : "repos"}.
-          </p>
-        </>
-      ),
-    },
-    {
-      key: "months",
-      eyebrow: "Your year, month by month",
-      body: (
-        <>
-          <p className="display-serif text-4xl leading-tight">
-            {s.busiestMonth !== null ? (
-              <>
-                {MONTHS[s.busiestMonth]} was your <em className="text-cyan">biggest month.</em>
-              </>
-            ) : (
-              "A quiet year."
-            )}
-          </p>
-          <p className="mt-4 text-muted-foreground">{s.secondHalfPct}% of your commits came after July 1.</p>
-          <Bars values={s.months} labels={MONTHS.map((m) => m[0])} highlight={s.busiestMonth} />
-        </>
-      ),
-    },
-    {
-      key: "hours",
-      eyebrow: "When you build",
-      body: (
-        <>
-          <Big>{hourLabel(s.peakHour)}</Big>
-          <p className="mt-3 text-lg">was your peak hour</p>
-          <p className="mt-4 text-muted-foreground">
-            {s.lateNightPct}% of commits after 9pm. {s.earlyPct}% before 9am.
-          </p>
-          <Bars
-            values={s.hours}
-            labels={s.hours.map((_, h) => (h % 6 === 0 ? hourLabel(h) : ""))}
-            highlight={s.peakHour}
+          <Note dark>You built a lot of software this year. Here's what it added up to.</Note>
+          <Numbers
+            items={[
+              [s.commits.toLocaleString(), "commits"],
+              [String(s.activeDays), "days you shipped"],
+              [String(s.repos), s.repos === 1 ? "repo" : "repos"],
+              [s.prs.merged.toLocaleString(), "pull requests merged"],
+            ]}
           />
         </>
       ),
     },
     {
-      key: "week",
-      eyebrow: "Your week",
+      key: "commits",
+      eyebrow: "The big number",
       body: (
         <>
-          <p className="display-serif text-5xl leading-tight">
-            {s.busiestWeekday !== null ? WEEKDAYS[s.busiestWeekday] : "-"}
+          <Big>{s.commits.toLocaleString()}</Big>
+          <Lead>
+            {s.commits === 1 ? "commit" : "commits"}. That's about <Em>{perDay} for every day</Em> you shipped.
+          </Lead>
+          <Note>
+            {s.firstDay && `Your first commit of the year landed on ${longDate(s.firstDay)}. `}
+            You were active on {count(s.activeDays, "day")} in all.
+          </Note>
+        </>
+      ),
+    },
+    {
+      key: "months",
+      eyebrow: "Time machine",
+      body: (
+        <>
+          <Title>
+            {s.busiestMonth === null ? (
+              "A quiet year"
+            ) : s.secondHalfPct >= 60 ? (
+              <>
+                You saved your <Em>best for last</Em>
+              </>
+            ) : s.secondHalfPct <= 40 ? (
+              <>
+                You came out <Em>swinging</Em>
+              </>
+            ) : (
+              <>
+                You kept it going <Em>all year</Em>
+              </>
+            )}
+          </Title>
+          <Bars values={s.months} labels={MONTHS.map((m) => m[0])} highlight={s.busiestMonth} height={190} />
+          <p>
+            <b>{s.secondHalfPct}%</b> of the year's commits came after July 1.
+            {s.busiestMonth !== null &&
+              ` ${MONTH_NAMES[s.busiestMonth]} was your biggest month, with ${s.months[s.busiestMonth].toLocaleString()}.`}
           </p>
-          <p className="mt-3 text-lg">was your busiest day</p>
-          <Bars values={s.weekday} labels={WEEKDAYS.map((d) => d.slice(0, 3))} highlight={s.busiestWeekday} />
         </>
       ),
     },
     {
       key: "topday",
       eyebrow: "Your biggest day",
+      tone: "amber",
       body: (
         <>
-          <Big>{s.topDay?.commits ?? 0}</Big>
-          <p className="mt-3 text-lg">commits on {prettyDate(s.topDay?.date ?? null)}</p>
-          <p className="mt-auto text-muted-foreground">Whatever happened that day, it shipped.</p>
+          <Big tone="amber">{(s.topDay?.commits ?? 0).toLocaleString()}</Big>
+          {s.topDay && (
+            <Lead>
+              {s.topDay.commits === 1 ? "commit" : "commits"} on <Em tone="amber">{longDate(s.topDay.date)}</Em>.
+            </Lead>
+          )}
+          {nextDays.length > 0 && (
+            <p className={TONES.amber.accent}>
+              Next biggest: {nextDays.map((d) => `${prettyDate(d.date)} with ${d.commits}`).join(", and ")}.
+            </p>
+          )}
+        </>
+      ),
+    },
+    {
+      key: "rhythm",
+      eyebrow: "Your rhythm",
+      body: (
+        <>
+          <Title>
+            {s.peakHour === null ? (
+              "No set hours"
+            ) : (
+              <>
+                Your peak hour: <Em>{hourLabel(s.peakHour)}</Em>
+              </>
+            )}
+          </Title>
+          <div>
+            <Bars values={s.hours} highlight={s.peakHour} height={110} />
+            <div className="mt-1 flex justify-between font-mono text-[11px] text-muted-foreground">
+              {["12am", "6am", "12pm", "6pm", "11pm"].map((h) => (
+                <span key={h}>{h}</span>
+              ))}
+            </div>
+          </div>
+          <p>
+            {s.lateNightPct}% of commits came after 9pm
+            {s.lateNightPct <= 10 ? ", so the code happens in daylight." : s.lateNightPct >= 25 ? ". The night shift is yours." : "."}
+          </p>
+          <div className="space-y-2">
+            {topWeekdays.map((d) => (
+              <Row key={d.day} label={WEEKDAYS[d.day]} value={d.commits.toLocaleString()} width={(d.commits / weekdayMax) * 100} />
+            ))}
+          </div>
         </>
       ),
     },
     {
       key: "streak",
       eyebrow: "Longest streak",
+      tone: "cyan",
       body: (
         <>
           <Big>{s.streak.days}</Big>
-          <p className="mt-3 text-lg">days in a row</p>
-          <p className="mt-4 text-muted-foreground">
-            {prettyDate(s.streak.start)} to {prettyDate(s.streak.end)}
-          </p>
+          {s.streak.start && (
+            <>
+              <Lead>
+                {s.streak.days === 1 ? (
+                  <>
+                    day, on <Em>{prettyDate(s.streak.start)}</Em>.
+                  </>
+                ) : (
+                  <>
+                    days in a row, from{" "}
+                    <Em>
+                      {prettyDate(s.streak.start)} to {prettyDate(s.streak.end)}
+                    </Em>
+                    .
+                  </>
+                )}
+              </Lead>
+              <StreakCalendar days={s.streak.days} start={s.streak.start} />
+              {s.streak.days >= 7 && <Note>You shipped something every single day, weekends included.</Note>}
+            </>
+          )}
+        </>
+      ),
+    },
+    {
+      key: "where",
+      eyebrow: "Where the work went",
+      body: (
+        <>
+          <Title>
+            {org >= 10 && org <= 90 ? (
+              <>
+                Split between <Em>your own</Em> repos and <Em>your teams'</Em>
+              </>
+            ) : org > 90 ? (
+              <>
+                Nearly all of it was <Em>team work</Em>
+              </>
+            ) : s.topLanguages[0] ? (
+              <>
+                Mostly written in <Em>{s.topLanguages[0].name}</Em>
+              </>
+            ) : (
+              "A bit of everything"
+            )}
+          </Title>
+          {s.orgPct !== undefined && (
+            <div className="space-y-3">
+              <Row label="Organizations" value={`${org}%`} width={org} />
+              <Row label="Personal accounts" value={`${100 - org}%`} width={100 - org} />
+            </div>
+          )}
+          {s.topLanguages.length > 0 && (
+            <div className="space-y-3">
+              <p className="eyebrow text-muted-foreground">Top languages</p>
+              {s.topLanguages.map((l) => (
+                <Row key={l.name} label={l.name} value={`${l.pct}%`} width={l.pct} />
+              ))}
+            </div>
+          )}
+          <Note>Share of commits. Your recap never names a client, an organization or a repo.</Note>
         </>
       ),
     },
     {
       key: "shipping",
-      eyebrow: "Shipping",
-      body: (
+      eyebrow: "How fast you ship",
+      body: s.prs.merged ? (
         <>
-          <Big>{s.prs.merged}</Big>
-          <p className="mt-3 text-lg">pull requests merged</p>
-          <ul className="mt-8 space-y-3 text-muted-foreground">
-            <li>
-              <b className="text-foreground">{s.prs.opened}</b> opened
-            </li>
-            <li>
-              <b className="text-foreground">{mergeTimeLabel(s.prs.medianMergeMinutes)}</b> median from open to merge
-            </li>
-            <li>
-              <b className="text-foreground">{s.prs.sameDayPct}%</b> merged the same day
-            </li>
-          </ul>
+          <p className={`display-serif text-6xl leading-none ${TONES.plain.accent}`}>{merge}</p>
+          <Lead>
+            median time from opening a pull request to <Em>merging it</Em>.
+          </Lead>
+          <div className="grid grid-cols-2 gap-4">
+            {[
+              [s.prs.opened.toLocaleString(), s.prs.opened === 1 ? "pull request opened" : "pull requests opened"],
+              [`${s.prs.sameDayPct}%`, "merged within a day"],
+            ].map(([value, label]) => (
+              <div key={label}>
+                <p className={`display-serif text-4xl leading-none ${TONES.plain.accent}`}>{value}</p>
+                <p className="mt-1 text-sm">{label}</p>
+              </div>
+            ))}
+          </div>
+          {s.prs.busiestMonth && (
+            <Note>
+              {MONTH_NAMES[s.prs.busiestMonth.month]} was your heaviest month for merges, with{" "}
+              {s.prs.busiestMonth.merged.toLocaleString()}.
+            </Note>
+          )}
+        </>
+      ) : (
+        <>
+          <Title>
+            Straight to <Em>main</Em>
+          </Title>
+          <Note>No merged pull requests this year. You skipped the line.</Note>
         </>
       ),
     },
     {
-      key: "languages",
-      eyebrow: "Languages",
-      body: s.topLanguages.length ? (
-        <ul className="space-y-6">
-          {s.topLanguages.map((l) => (
-            <li key={l.name}>
-              <div className="flex justify-between">
-                <span className="display-serif text-3xl">{l.name}</span>
-                <span className="font-mono text-sm text-muted-foreground">{l.pct}%</span>
-              </div>
-              <div className="mt-2 h-2 rounded-sm bg-cyan-soft">
-                <div className="h-2 rounded-sm bg-cyan" style={{ width: `${l.pct}%` }} />
-              </div>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-muted-foreground">No language data this year.</p>
-      ),
-    },
-    {
       key: "ai",
-      eyebrow: "Your AI pair",
+      eyebrow: "Your pair programmer",
+      tone: "cyan",
       body: (
         <>
           <Big>{s.aiPct}%</Big>
-          <p className="mt-3 text-lg">of commits had an AI co-author</p>
-          <p className="mt-auto text-sm text-muted-foreground">
-            Counted from co-author lines that name tools like Claude, Copilot or Cursor.
-          </p>
+          <Lead>
+            of your commits had an <Em>AI coding tool</Em> as co-author.
+          </Lead>
+          <Note>
+            Counted from commit lines that name tools like Claude, Copilot or Cursor.
+            {s.aiPct > 0 &&
+              s.aiSecondHalfPct !== undefined &&
+              s.aiSecondHalfPct >= 60 &&
+              " Most of the AI help landed in the second half of the year."}
+          </Note>
         </>
       ),
     },
     {
       key: "type",
       eyebrow: "Your builder type",
-      dark: true,
+      tone: "dark",
       body: (
         <>
-          <h2 className="display-serif text-6xl leading-none">
-            <em className="text-cyan">{s.builderType.name}</em>
+          <h2 className="display-serif text-5xl leading-none">
+            The <Em tone="dark">{s.builderType.name.replace(/^The /, "")}</Em>
           </h2>
-          <p className="mt-6 text-lg text-primary-foreground/80">{s.builderType.why}</p>
+          <Note dark>
+            {s.builderType.why}
+            {s.busiestMonth !== null && ` ${MONTH_NAMES[s.busiestMonth]} was your biggest month.`}
+          </Note>
+          <Numbers
+            items={[
+              [s.commits.toLocaleString(), "commits"],
+              [String(s.streak.days), "day streak"],
+              s.prs.merged ? [merge, "to merge"] : [String(s.activeDays), "days you shipped"],
+              [hourLabel(s.peakHour), "peak hour"],
+            ]}
+          />
         </>
       ),
     },
@@ -265,15 +433,21 @@ const CompiledStory = ({ data }: { data: CompiledResult }) => {
 
   const [selected, setSelected] = useState<Set<number>>(() => new Set(cards.map((_, i) => i)));
   const [busy, setBusy] = useState(false);
+  // Images made, waiting for a fresh click. Browsers only open the share sheet within seconds of a click.
+  const [ready, setReady] = useState<File[] | null>(null);
   const allSelected = selected.size === cards.length;
 
-  const toggle = (i: number) =>
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(i)) next.delete(i);
-      else next.add(i);
-      return next;
-    });
+  const pick = (next: Set<number>) => {
+    setSelected(next);
+    setReady(null);
+  };
+
+  const toggle = (i: number) => {
+    const next = new Set(selected);
+    if (next.has(i)) next.delete(i);
+    else next.add(i);
+    pick(next);
+  };
 
   const scroll = (dir: number) => track.current?.scrollBy({ left: dir * 400, behavior: "smooth" });
 
@@ -310,17 +484,38 @@ const CompiledStory = ({ data }: { data: CompiledResult }) => {
     }
     setBusy(true);
     try {
-      const files = await renderSelected();
-      if (mode === "share" && navigator.canShare?.({ files })) {
-        await navigator.share({ files, text: shareText });
-      } else {
+      const files = ready ?? (await renderSelected());
+      if (mode === "download") {
         download(files);
-        if (mode === "share") toast.success("Saved as images. Your browser can't share files directly.");
+      } else if (!navigator.canShare?.({ files })) {
+        download(files);
+        toast.success("Saved as images. Your browser can't share files directly.");
+      } else {
+        await share(files);
       }
-    } catch (err) {
-      if ((err as Error)?.name !== "AbortError") toast.error("Couldn't make the images. Please try again.");
+    } catch {
+      toast.error("Couldn't make the images. Please try again.");
     } finally {
       setBusy(false);
+    }
+  };
+
+  const share = async (files: File[]) => {
+    try {
+      await navigator.share({ files, text: shareText });
+      setReady(null);
+    } catch (err) {
+      const name = (err as Error)?.name;
+      if (name === "AbortError") return; // They closed the share sheet.
+      if (name === "NotAllowedError" && !ready) {
+        // Making the images outlasted the click. Keep them and ask for one more.
+        setReady(files);
+        toast.info("Your images are ready. Press Share now.");
+        return;
+      }
+      setReady(null);
+      download(files);
+      toast.success("Your browser wouldn't share these, so we saved them as images.");
     }
   };
 
@@ -341,7 +536,8 @@ const CompiledStory = ({ data }: { data: CompiledResult }) => {
           <p className="mt-2 text-muted-foreground">
             {selected.size} of {cards.length} cards picked.{" "}
             <button
-              onClick={() => setSelected(allSelected ? new Set() : new Set(cards.map((_, i) => i)))}
+              disabled={busy}
+              onClick={() => pick(allSelected ? new Set() : new Set(cards.map((_, i) => i)))}
               className="font-medium text-navy-deep underline-offset-4 hover:text-cyan hover:underline"
             >
               {allSelected ? "Clear all" : "Pick all"}
@@ -354,7 +550,7 @@ const CompiledStory = ({ data }: { data: CompiledResult }) => {
             disabled={busy}
             className="inline-flex items-center gap-2 rounded bg-cyan px-5 py-3 font-medium text-navy-ink transition hover:bg-cyan-glow disabled:opacity-60"
           >
-            <Share2 className="h-4 w-4" /> {busy ? "Making images..." : "Share"}
+            <Share2 className="h-4 w-4" /> {busy ? "Making images..." : ready ? "Share now" : "Share"}
           </button>
           <button
             onClick={() => onShare("download")}
@@ -388,6 +584,7 @@ const CompiledStory = ({ data }: { data: CompiledResult }) => {
             />
             <button
               onClick={() => toggle(i)}
+              disabled={busy}
               aria-pressed={selected.has(i)}
               className={`inline-flex items-center gap-2 rounded border px-3 py-1.5 text-sm transition ${
                 selected.has(i) ? "border-cyan bg-cyan-soft text-navy-ink" : "border-border text-muted-foreground"

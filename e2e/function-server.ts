@@ -20,6 +20,7 @@ const repo = (owner: string, name: string, language: string) => ({
   full_name: `${owner}/${name}`,
   name,
   language,
+  owner: { type: owner === 'acme' ? 'Organization' : 'User' },
   private: true,
   fork: false,
   pushed_at: `${year}-06-01T00:00:00Z`,

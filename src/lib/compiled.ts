@@ -17,8 +17,19 @@ export interface CompiledStats {
   streak: { days: number; start: string | null; end: string | null };
   topLanguages: { name: string; pct: number }[];
   aiPct: number;
-  prs: { opened: number; merged: number; medianMergeMinutes: number | null; sameDayPct: number };
+  prs: {
+    opened: number;
+    merged: number;
+    medianMergeMinutes: number | null;
+    sameDayPct: number;
+    busiestMonth?: { month: number; merged: number } | null;
+  };
   builderType: { name: string; why: string };
+  // Added with the ten-card story. Optional, so the page still works until the backend is redeployed.
+  nextDays?: { date: string; commits: number }[];
+  firstDay?: string | null;
+  aiSecondHalfPct?: number;
+  orgPct?: number;
 }
 
 export interface CompiledResult {
@@ -144,6 +155,10 @@ export function inFrame() {
 }
 
 export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export const MONTH_NAMES = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
 export const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 export function hourLabel(h: number | null) {
@@ -157,6 +172,16 @@ export function prettyDate(iso: string | null) {
   if (!iso) return "-";
   const d = new Date(`${iso}T12:00:00Z`);
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+}
+
+/** "Friday, December 11" */
+export function longDate(iso: string) {
+  return new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC",
+  });
 }
 
 export function mergeTimeLabel(min: number | null) {

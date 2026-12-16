@@ -20,7 +20,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 
 // Change this whenever this file changes. "start" reports it, and `npm run check:live` compares it
 // with the deployed copy, so a missed redeploy is caught before a person hits it.
-const VERSION = '2026-12-16.2'
+const VERSION = '2026-12-16.3'
 
 const API = 'https://api.github.com'
 const APP_SLUG = Deno.env.get('GITHUB_APP_SLUG') ?? 'drip-code-wrapped'
@@ -181,7 +181,13 @@ async function revokeToken(clientId: string, clientSecret: string, token: string
 
 // ---------- GitHub reads ----------
 
-type Repo = { full_name: string; language: string | null; pushed_at: string | null; fork: boolean }
+type Repo = {
+  full_name: string
+  language: string | null
+  pushed_at: string | null
+  fork: boolean
+  owner?: { type?: string }
+}
 
 function client(token: string) {
   return async function gh(path: string): Promise<{ status: number; data: any }> {
@@ -211,7 +217,7 @@ async function pool<T, R>(items: T[], size: number, fn: (item: T) => Promise<R>)
   return out
 }
 
-type CommitFact = { at: Date; ai: boolean; language: string | null }
+type CommitFact = { at: Date; ai: boolean; language: string | null; org: boolean }
 type PrFact = { createdAt: Date; mergedAt: Date | null }
 
 const AI_TRAILER =
@@ -276,7 +282,7 @@ async function buildRecap(
         const dateStr = c?.commit?.author?.date ?? c?.commit?.committer?.date
         if (!dateStr) continue
         const msg: string = c?.commit?.message ?? ''
-        commits.push({ at: new Date(dateStr), ai: AI_TRAILER.test(msg), language: repo.language })
+        commits.push({ at: new Date(dateStr), ai: AI_TRAILER.test(msg), language: repo.language, org: repo.owner?.type === 'Organization' })
         reposWithCommits.add(repo.full_name)
       }
       if (r.data.length < 100) break
@@ -362,6 +368,8 @@ function computeStats(commits: CommitFact[], prs: PrFact[], repoCount: number, y
   const daily = new Map<string, number>()
   const langs = new Map<string, number>()
   let ai = 0
+  let aiSecondHalf = 0
+  let org = 0
 
   for (const c of commits) {
     const parts = Object.fromEntries(fmt.formatToParts(c.at).map((p) => [p.type, p.value]))
@@ -372,7 +380,11 @@ function computeStats(commits: CommitFact[], prs: PrFact[], repoCount: number, y
     weekday[wdIndex[parts.weekday] ?? 0]++
     daily.set(day, (daily.get(day) ?? 0) + 1)
     if (c.language) langs.set(c.language, (langs.get(c.language) ?? 0) + 1)
-    if (c.ai) ai++
+    if (c.org) org++
+    if (c.ai) {
+      ai++
+      if (Number(parts.month) > 6) aiSecondHalf++
+    }
   }
 
   const total = months.reduce((a, b) => a + b, 0)
@@ -401,8 +413,10 @@ function computeStats(commits: CommitFact[], prs: PrFact[], repoCount: number, y
     prev = t
   }
 
-  let topDay: { date: string; commits: number } | null = null
-  for (const [date, n] of daily) if (!topDay || n > topDay.commits) topDay = { date, commits: n }
+  const biggestDays = [...daily.entries()]
+    .map(([date, n]) => ({ date, commits: n }))
+    .sort((a, b) => b.commits - a.commits || a.date.localeCompare(b.date))
+  const topDay = biggestDays[0] ?? null
 
   const peakHour = total ? hours.indexOf(Math.max(...hours)) : null
   const lateNight = hours.slice(21).reduce((a, b) => a + b, 0) + hours.slice(0, 4).reduce((a, b) => a + b, 0)
@@ -423,6 +437,9 @@ function computeStats(commits: CommitFact[], prs: PrFact[], repoCount: number, y
     .map((p) => (p.mergedAt!.getTime() - p.createdAt.getTime()) / 60_000)
     .sort((a, b) => a - b)
   const medianMerge = mergeMinutes.length ? Math.round(mergeMinutes[Math.floor(mergeMinutes.length / 2)]) : null
+  const mergesByMonth = new Array(12).fill(0)
+  for (const p of merged) mergesByMonth[p.mergedAt!.getUTCMonth()]++
+  const busiestMergeMonth = merged.length ? mergesByMonth.indexOf(Math.max(...mergesByMonth)) : null
   const sameDay = mergeMinutes.filter((m) => m < 24 * 60).length
 
   const top5Days = [...daily.values()].sort((a, b) => b - a).slice(0, 5).reduce((a, b) => a + b, 0)
@@ -452,13 +469,19 @@ function computeStats(commits: CommitFact[], prs: PrFact[], repoCount: number, y
     busiestWeekday,
     secondHalfPct: pct(secondHalf),
     topDay,
+    nextDays: biggestDays.slice(1, 3),
+    firstDay: days[0] ?? null,
     streak: { days: best, start: bestStart, end: bestEnd },
     topLanguages,
     aiPct: pct(ai),
+    aiSecondHalfPct: ai ? Math.round((aiSecondHalf / ai) * 100) : 0,
+    // Share of commits in organization repos. Only the split is reported, never a name.
+    orgPct: pct(org),
     prs: {
       opened: yearPrs.length,
       merged: merged.length,
       medianMergeMinutes: medianMerge,
+      busiestMonth: busiestMergeMonth === null ? null : { month: busiestMergeMonth, merged: mergesByMonth[busiestMergeMonth] },
       sameDayPct: merged.length ? Math.round((sameDay / merged.length) * 100) : 0,
     },
     builderType,
