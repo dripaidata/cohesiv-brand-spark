@@ -143,16 +143,16 @@ export const ROUTE_SEO = {
     changefreq: "monthly",
     priority: "0.6",
   },
-  "/wrapped": {
-    path: "/wrapped",
-    title: "GitHub Wrapped | Drip AI & Data",
+  "/compiled": {
+    path: "/compiled",
+    title: "Compiled: your year in code | Drip AI & Data",
     description:
       "Your year in code as a shareable story: when you build, how fast you ship, your longest streak and your builder type. Read-only GitHub access.",
     noindex: true,
   },
-  "/wrapped/callback": {
-    path: "/wrapped/callback",
-    title: "Your GitHub Wrapped | Drip AI & Data",
+  "/compiled/callback": {
+    path: "/compiled/callback",
+    title: "Your year, compiled | Drip AI & Data",
     description: "Building your year in code.",
     noindex: true,
   },

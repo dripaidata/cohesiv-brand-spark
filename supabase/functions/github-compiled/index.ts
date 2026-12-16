@@ -1,6 +1,6 @@
-// GitHub Wrapped: builds a year-in-code recap for whoever signs in with GitHub.
+// Compiled: builds a year-in-code recap for whoever signs in with GitHub.
 //
-// What is stored (table public.wrapped_runs, one row per finished recap):
+// What is stored (table public.compiled_runs, one row per finished recap):
 //   the email the person typed, their GitHub username, the year and the recap
 //   stats (counts, language names, builder type).
 // What is never stored or logged:
@@ -11,7 +11,7 @@
 // Secrets (set in Supabase, never in the repo):
 //   GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET
 // Optional:
-//   WRAPPED_ALLOWED_ORIGINS  comma-separated origins allowed as redirect targets
+//   COMPILED_ALLOWED_ORIGINS  comma-separated origins allowed as redirect targets
 //   GITHUB_APP_SLUG          defaults to "drip-code-wrapped"
 
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors'
@@ -21,7 +21,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 const API = 'https://api.github.com'
 const APP_SLUG = Deno.env.get('GITHUB_APP_SLUG') ?? 'drip-code-wrapped'
 const ALLOWED_ORIGINS = (
-  Deno.env.get('WRAPPED_ALLOWED_ORIGINS') ?? 'https://dripaidata.com,https://www.dripaidata.com'
+  Deno.env.get('COMPILED_ALLOWED_ORIGINS') ?? 'https://dripaidata.com,https://www.dripaidata.com'
 )
   .split(',')
   .map((o) => o.trim())
@@ -62,7 +62,7 @@ function rateLimited(ip: string, limit = 10, windowMs = 60_000) {
 function allowedRedirect(uri: string) {
   try {
     const u = new URL(uri)
-    return ALLOWED_ORIGINS.includes(u.origin) && u.pathname === '/wrapped/callback'
+    return ALLOWED_ORIGINS.includes(u.origin) && u.pathname === '/compiled/callback'
   } catch {
     return false
   }
@@ -79,7 +79,7 @@ Deno.serve(async (req) => {
 
   const clientId = Deno.env.get('GITHUB_CLIENT_ID')
   const clientSecret = Deno.env.get('GITHUB_CLIENT_SECRET')
-  if (!clientId || !clientSecret) return json({ error: 'Wrapped is not set up yet.' }, 503)
+  if (!clientId || !clientSecret) return json({ error: 'Compiled is not set up yet.' }, 503)
 
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown'
   if (rateLimited(ip)) return json({ error: 'Too many requests. Try again in a minute.' }, 429)
@@ -141,7 +141,7 @@ async function saveRun(
   const db = createClient(url, key, { auth: { persistSession: false } })
   // A failed save should not cost the person their recap.
   await db
-    .from('wrapped_runs')
+    .from('compiled_runs')
     .insert({ email: email.toLowerCase(), github_login: result.user.login, year: result.year, stats: result.stats })
     .then(() => undefined, () => undefined)
 }

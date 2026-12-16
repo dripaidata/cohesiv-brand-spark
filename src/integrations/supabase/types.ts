@@ -83,7 +83,7 @@ export type Database = {
         }
         Relationships: []
       }
-      wrapped_runs: {
+      compiled_runs: {
         Row: {
           created_at: string
           email: string

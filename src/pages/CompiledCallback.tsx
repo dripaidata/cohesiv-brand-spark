@@ -3,9 +3,9 @@ import { Link } from "react-router-dom";
 import Navbar from "@/components/site/Navbar";
 import Footer from "@/components/site/Footer";
 import Seo from "@/components/site/Seo";
-import WrappedStory from "@/components/wrapped/WrappedStory";
+import CompiledStory from "@/components/compiled/CompiledStory";
 import { ROUTE_SEO } from "@/seo/routes";
-import { checkState, finishWrapped, rememberedEmail, startWrapped, type WrappedResult } from "@/lib/wrapped";
+import { checkState, finishCompiled, rememberedEmail, startCompiled, type CompiledResult } from "@/lib/compiled";
 
 const LOADING_LINES = [
   "Counting your commits...",
@@ -17,9 +17,9 @@ const LOADING_LINES = [
 
 type Phase = "loading" | "done" | "install" | "error";
 
-const WrappedCallback = () => {
+const CompiledCallback = () => {
   const [phase, setPhase] = useState<Phase>("loading");
-  const [result, setResult] = useState<WrappedResult | null>(null);
+  const [result, setResult] = useState<CompiledResult | null>(null);
   const [message, setMessage] = useState("");
   const [line, setLine] = useState(0);
   const ran = useRef(false);
@@ -37,7 +37,7 @@ const WrappedCallback = () => {
     const code = params.get("code");
     const state = params.get("state");
     // Drop the one-time code from the address bar.
-    window.history.replaceState(null, "", "/wrapped/callback");
+    window.history.replaceState(null, "", "/compiled/callback");
 
     const email = rememberedEmail();
     if (!code || !email || !checkState(state)) {
@@ -46,7 +46,7 @@ const WrappedCallback = () => {
       return;
     }
 
-    finishWrapped(code, email)
+    finishCompiled(code, email)
       .then((r) => {
         setResult(r);
         setPhase(r.needsInstall ? "install" : "done");
@@ -59,7 +59,7 @@ const WrappedCallback = () => {
 
   const pickRepos = async () => {
     try {
-      const { installUrl } = await startWrapped();
+      const { installUrl } = await startCompiled();
       window.location.assign(installUrl);
     } catch {
       setMessage("We couldn't reach GitHub. Please try again.");
@@ -69,7 +69,7 @@ const WrappedCallback = () => {
 
   return (
     <div className="min-h-screen bg-background font-sans">
-      <Seo {...ROUTE_SEO["/wrapped/callback"]} />
+      <Seo {...ROUTE_SEO["/compiled/callback"]} />
       <Navbar />
       <main className="py-20 md:py-28">
         {phase === "loading" && (
@@ -80,7 +80,7 @@ const WrappedCallback = () => {
           </div>
         )}
 
-        {phase === "done" && result?.stats && <WrappedStory data={result} />}
+        {phase === "done" && result?.stats && <CompiledStory data={result} />}
 
         {phase === "install" && (
           <div className="container-wide max-w-xl text-center">
@@ -102,7 +102,7 @@ const WrappedCallback = () => {
             <h1 className="display-serif text-5xl">That didn't work</h1>
             <p className="mt-4 text-muted-foreground">{message}</p>
             <Link
-              to="/wrapped"
+              to="/compiled"
               className="mt-8 inline-block rounded bg-cyan px-6 py-3 font-medium text-navy-ink transition hover:bg-cyan-glow"
             >
               Start again
@@ -115,4 +115,4 @@ const WrappedCallback = () => {
   );
 };
 
-export default WrappedCallback;
+export default CompiledCallback;

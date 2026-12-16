@@ -6,7 +6,7 @@ import Navbar from "@/components/site/Navbar";
 import Footer from "@/components/site/Footer";
 import Seo from "@/components/site/Seo";
 import { ROUTE_SEO } from "@/seo/routes";
-import { rememberEmail, startWrapped } from "@/lib/wrapped";
+import { rememberEmail, startCompiled } from "@/lib/compiled";
 
 const emailSchema = z.string().trim().email("Please enter a valid email").max(255);
 
@@ -16,7 +16,7 @@ const steps = [
   { n: "03", title: "Get your story", body: "Your year in cards: rhythm, streaks, shipping speed and your builder type." },
 ];
 
-const Wrapped = () => {
+const Compiled = () => {
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -30,7 +30,7 @@ const Wrapped = () => {
     setBusy(true);
     try {
       rememberEmail(parsed.data);
-      const { authorizeUrl } = await startWrapped();
+      const { authorizeUrl } = await startCompiled();
       window.location.assign(authorizeUrl);
     } catch {
       toast.error("We couldn't reach GitHub. Please try again.");
@@ -40,14 +40,14 @@ const Wrapped = () => {
 
   return (
     <div className="min-h-screen bg-background font-sans">
-      <Seo {...ROUTE_SEO["/wrapped"]} />
+      <Seo {...ROUTE_SEO["/compiled"]} />
       <Navbar />
       <main>
         <section className="bg-navy-ink py-28 text-primary-foreground md:py-36">
           <div className="container-wide max-w-3xl">
-            <p className="eyebrow text-cyan">GitHub Wrapped</p>
+            <p className="eyebrow text-cyan">Compiled</p>
             <h1 className="display-serif mt-6 text-5xl text-balance md:text-7xl">
-              Your year in code, <em className="text-cyan not-italic">as a story.</em>
+              Your year in code, <em className="text-cyan not-italic">compiled.</em>
             </h1>
             <p className="mt-8 max-w-2xl text-lg leading-relaxed text-primary-foreground/75">
               Connect GitHub and get a shareable recap of your year: when you build, how fast you ship, your
@@ -114,4 +114,4 @@ const Wrapped = () => {
   );
 };
 
-export default Wrapped;
+export default Compiled;
