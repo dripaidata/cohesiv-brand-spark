@@ -90,8 +90,8 @@ const CompiledCallback = () => {
       setMode("accounts");
       const { installUrl } = await startCompiled();
       window.location.assign(installUrl);
-    } catch {
-      setMessage("We couldn't reach GitHub. Please try again.");
+    } catch (err) {
+      setMessage((err as Error).message);
       setPhase("error");
     }
   };
@@ -103,8 +103,8 @@ const CompiledCallback = () => {
       setPhase("loading");
       const { authorizeUrl } = await startCompiled();
       window.location.assign(authorizeUrl);
-    } catch {
-      setMessage("We couldn't reach GitHub. Please try again.");
+    } catch (err) {
+      setMessage((err as Error).message);
       setPhase("error");
     }
   };

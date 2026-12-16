@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
 import { Github } from "lucide-react";
@@ -6,7 +6,7 @@ import Navbar from "@/components/site/Navbar";
 import Footer from "@/components/site/Footer";
 import Seo from "@/components/site/Seo";
 import { ROUTE_SEO } from "@/seo/routes";
-import { inFrame, rememberEmail, setMode, startCompiled } from "@/lib/compiled";
+import { inFrame, rememberEmail, setMode, signInOrigin, startCompiled } from "@/lib/compiled";
 import compiledIcon from "@/assets/drip-compiled-app-icon.png.asset.json";
 
 const emailSchema = z.string().trim().email("Please enter a valid email").max(255);
@@ -21,6 +21,11 @@ const Compiled = () => {
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
 
+  useEffect(() => {
+    // Start at an address sign-in accepts. Inside a frame, the button opens that address in a new tab instead.
+    if (!inFrame() && signInOrigin() !== window.location.origin) window.location.replace(`${signInOrigin()}/compiled`);
+  }, []);
+
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const parsed = emailSchema.safeParse(email);
@@ -30,7 +35,7 @@ const Compiled = () => {
     }
     if (inFrame()) {
       // GitHub refuses to load inside an editor preview, which shows a blank screen. Use a real tab.
-      window.open(`${window.location.origin}/compiled`, "_blank", "noopener");
+      window.open(`${signInOrigin()}/compiled`, "_blank", "noopener");
       toast.info("GitHub can't open inside a preview window, so we opened Compiled in a new tab.");
       return;
     }
@@ -40,8 +45,8 @@ const Compiled = () => {
       setMode("accounts");
       const { authorizeUrl } = await startCompiled();
       window.location.assign(authorizeUrl);
-    } catch {
-      toast.error("We couldn't reach GitHub. Please try again.");
+    } catch (err) {
+      toast.error((err as Error).message);
       setBusy(false);
     }
   };
