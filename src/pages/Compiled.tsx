@@ -6,7 +6,7 @@ import Navbar from "@/components/site/Navbar";
 import Footer from "@/components/site/Footer";
 import Seo from "@/components/site/Seo";
 import { ROUTE_SEO } from "@/seo/routes";
-import { rememberEmail, setMode, startCompiled } from "@/lib/compiled";
+import { inFrame, rememberEmail, setMode, startCompiled } from "@/lib/compiled";
 
 const emailSchema = z.string().trim().email("Please enter a valid email").max(255);
 
@@ -25,6 +25,12 @@ const Compiled = () => {
     const parsed = emailSchema.safeParse(email);
     if (!parsed.success) {
       toast.error(parsed.error.issues[0]?.message ?? "Please check your email");
+      return;
+    }
+    if (inFrame()) {
+      // GitHub refuses to load inside an editor preview, which shows a blank screen. Use a real tab.
+      window.open(`${window.location.origin}/compiled`, "_blank", "noopener");
+      toast.info("GitHub can't open inside a preview window, so we opened Compiled in a new tab.");
       return;
     }
     setBusy(true);

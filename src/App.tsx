@@ -28,6 +28,7 @@ import CompiledCallback from "./pages/CompiledCallback.tsx";
 
 
 import ScrollToTop from "./components/ScrollToTop.tsx";
+import CompiledErrorBoundary from "@/components/compiled/CompiledErrorBoundary";
 
 const queryClient = new QueryClient();
 
@@ -82,8 +83,8 @@ const App = () => (
           <Route path="/labs/dynasty-cap-manager" element={<Navigate to="/labs/dynasty-war-room" replace />} />
 
           {/* Compiled: GitHub year in review */}
-          <Route path="/compiled" element={<Compiled />} />
-          <Route path="/compiled/callback" element={<CompiledCallback />} />
+          <Route path="/compiled" element={<CompiledErrorBoundary><Compiled /></CompiledErrorBoundary>} />
+          <Route path="/compiled/callback" element={<CompiledErrorBoundary><CompiledCallback /></CompiledErrorBoundary>} />
 
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/terms" element={<Terms />} />

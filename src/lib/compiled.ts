@@ -114,8 +114,23 @@ async function finish(code: string, email: string, mode: CompiledMode) {
 export const finishCompiled = (code: string, email: string) =>
   finish(code, email, "build") as Promise<CompiledResult>;
 
-export const listAccounts = (code: string, email: string) =>
-  finish(code, email, "accounts") as Promise<AccountsResult>;
+export async function listAccounts(code: string, email: string): Promise<AccountsResult> {
+  const data = (await finish(code, email, "accounts")) as Partial<AccountsResult> | null;
+  // An out-of-date backend answers without an accounts list; fail with a message, not a blank page.
+  if (!data || !Array.isArray(data.accounts)) {
+    throw new Error("Something went wrong on our side. Please try again in a few minutes.");
+  }
+  return { ...data, accounts: data.accounts.filter((a) => a && Array.isArray(a.repos)) } as AccountsResult;
+}
+
+/** True when the page runs inside another page, such as an editor preview. GitHub won't load in a frame. */
+export function inFrame() {
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true;
+  }
+}
 
 export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 export const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
