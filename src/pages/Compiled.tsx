@@ -7,6 +7,7 @@ import Footer from "@/components/site/Footer";
 import Seo from "@/components/site/Seo";
 import { ROUTE_SEO } from "@/seo/routes";
 import { inFrame, rememberEmail, setMode, signInOrigin, startCompiled } from "@/lib/compiled";
+import compiledIcon from "@/assets/drip-compiled-app-icon.png.asset.json";
 
 const emailSchema = z.string().trim().email("Please enter a valid email").max(255);
 
@@ -57,7 +58,10 @@ const Compiled = () => {
       <main>
         <section className="bg-navy-ink py-28 text-primary-foreground md:py-36">
           <div className="container-wide max-w-3xl">
-            <p className="eyebrow text-cyan">Compiled</p>
+            <div className="flex items-center gap-5">
+              <img src={compiledIcon.url} alt="Repo Compiled logo" className="size-20 shrink-0 rounded-2xl object-contain md:size-24" />
+              <p className="eyebrow text-cyan">Compiled</p>
+            </div>
             <h1 className="display-serif mt-6 text-5xl text-balance md:text-7xl">
               Your year in code, <em className="text-cyan not-italic">compiled.</em>
             </h1>
