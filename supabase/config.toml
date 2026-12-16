@@ -12,3 +12,6 @@ project_id = "qlwhoyxetrqwqjridvwn"
 
   [functions.github-compiled]
     verify_jwt = false
+
+  [functions.linkedin-share]
+    verify_jwt = false

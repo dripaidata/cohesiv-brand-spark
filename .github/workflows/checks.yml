@@ -19,12 +19,13 @@ jobs:
       - name: Function changes come with a new version
         if: github.event_name == 'pull_request'
         run: |
-          f=supabase/functions/github-compiled/index.ts
           base=$(git merge-base "origin/${{ github.base_ref }}" HEAD)
-          if ! git diff --quiet "$base" HEAD -- "$f" && ! git diff "$base" HEAD -- "$f" | grep -q "^+const VERSION = "; then
-            echo "::error file=$f::This function changed. Change VERSION too, so check:live can spot a missed redeploy."
-            exit 1
-          fi
+          for f in supabase/functions/github-compiled/index.ts supabase/functions/linkedin-share/index.ts; do
+            if ! git diff --quiet "$base" HEAD -- "$f" && ! git diff "$base" HEAD -- "$f" | grep -q "^+const VERSION = "; then
+              echo "::error file=$f::This function changed. Change VERSION too, so check:live can spot a missed redeploy."
+              exit 1
+            fi
+          done
       - uses: actions/setup-node@v4
         with:
           node-version: 22

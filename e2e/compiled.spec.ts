@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { unzipSync } from "fflate";
 
 /** What the stand-in GitHub should do the next time the site sends someone there. */
 type GitHub = { suffix: "" | "-org" | "-none"; code?: string; visits: string[] };
@@ -201,4 +202,118 @@ test("a refused address says so", async ({ page }) => {
   );
   await connect(page);
   await expect(page.getByText("GitHub sign-in doesn't work from this address. Go to dripaidata.com/compiled.")).toBeVisible();
+});
+
+async function recap(page: Page) {
+  await fakeGitHub(page);
+  await connect(page);
+  await page.getByRole("button", { name: "Build my recap from 2 repos" }).click();
+  await expect(page.getByText("10 of 10 cards picked.")).toBeVisible();
+}
+
+test("download saves the picked cards as one zip", async ({ page }) => {
+  await recap(page);
+  await page.getByRole("button", { name: "In your share" }).first().click();
+  const downloads: string[] = [];
+  page.on("download", (d) => downloads.push(d.suggestedFilename()));
+  const [zip] = await Promise.all([
+    page.waitForEvent("download", { timeout: 30_000 }),
+    page.getByRole("button", { name: "Download" }).click(),
+  ]);
+  expect(zip.suggestedFilename()).toMatch(/^repo-compiled-\d{4}\.zip$/);
+  const files = unzipSync(readFileSync(await zip.path()));
+  expect(Object.keys(files)).toHaveLength(9);
+  for (const [name, bytes] of Object.entries(files)) {
+    expect(name).toMatch(/^repo-compiled-\d{4}-\d{2}-[a-z]+\.png$/);
+    expect([...bytes.slice(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47]);
+  }
+  expect(downloads).toHaveLength(1);
+});
+
+/** Plays LinkedIn's approval window. */
+async function fakeLinkedIn(page: Page, answer: Record<string, string>) {
+  await page.context().route("https://www.linkedin.com/**", async (route) => {
+    const url = new URL(route.request().url());
+    expect(url.pathname).toBe("/oauth/v2/authorization");
+    expect(url.searchParams.get("client_id")).toBe("li-client");
+    expect(url.searchParams.get("scope")).toContain("w_member_social");
+    const back = new URL(url.searchParams.get("redirect_uri")!);
+    expect(back.pathname).toBe("/compiled/linkedin");
+    for (const [k, v] of Object.entries({ ...answer, state: url.searchParams.get("state")! })) back.searchParams.set(k, v);
+    return route.fulfill({ contentType: "text/html", body: `<script>location.replace(${JSON.stringify(back.href)})</script>` });
+  });
+}
+
+const posts = () => logged().filter((l) => l.type === "li-post").map((l) => l.payload);
+
+test("LinkedIn gets the picked images, in order, with the edited text", async ({ page }) => {
+  await fakeLinkedIn(page, { code: `li-${Date.now()}` });
+  await recap(page);
+  const before = posts().length;
+  await page.getByRole("button", { name: "In your share" }).first().click();
+  await page.getByRole("button", { name: "LinkedIn", exact: true }).click();
+  await expect(page.getByText("with 9 images")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("dialog").locator("img")).toHaveCount(9);
+  expect(posts()).toHaveLength(before); // Nothing is posted until they press the button.
+
+  await page.getByLabel("Post text").fill("My year (so far) #buildinpublic https://dripaidata.com/compiled");
+  await page.getByRole("button", { name: "Post to my LinkedIn" }).click();
+  await expect(page.getByRole("heading", { name: "It's on LinkedIn" })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("link", { name: "See your post" })).toHaveAttribute(
+    "href",
+    "https://www.linkedin.com/feed/update/urn:li:share:777/",
+  );
+
+  expect(posts()).toHaveLength(before + 1);
+  const post = posts().at(-1);
+  expect(post.author).toBe("urn:li:person:me123");
+  expect(post.commentary).toBe("My year \\(so far\\) {hashtag|\\#|buildinpublic} https://dripaidata.com/compiled");
+  const images = post.content.multiImage.images;
+  expect(images).toHaveLength(9);
+  expect(images[0].altText).toContain("The big number"); // The first card was unticked.
+  expect(images[8].altText).toContain("Your builder type");
+  const uploads = logged().filter((l) => l.type === "li-upload");
+  for (const { id } of images) {
+    const upload = uploads.find((u) => id.endsWith(u.image));
+    expect(upload).toMatchObject({ method: "PUT", width: 1200, height: 1920 });
+  }
+});
+
+test("LinkedIn accepts a single card", async ({ page }) => {
+  await fakeLinkedIn(page, { code: `li-${Date.now()}` });
+  await recap(page);
+  await page.getByRole("button", { name: "Clear all" }).click();
+  await expect(page.getByRole("button", { name: "LinkedIn", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "Add to share" }).last().click();
+  await page.getByRole("button", { name: "LinkedIn", exact: true }).click();
+  await page.getByRole("button", { name: "Post to my LinkedIn" }).click({ timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: "It's on LinkedIn" })).toBeVisible({ timeout: 15_000 });
+  expect(posts().at(-1).content.media.altText).toContain("Your builder type");
+});
+
+for (const [name, answer, message] of [
+  ["saying no on LinkedIn", { error: "user_cancelled_authorize" }, "LinkedIn sign-in was cancelled. Nothing was posted."],
+  ["missing permission", { code: "li-1-denied" }, "LinkedIn did not give permission to post. Please try again and allow it."],
+] as const) {
+  test(`${name} posts nothing and lets them try again`, async ({ page }) => {
+    await fakeLinkedIn(page, answer);
+    await recap(page);
+    const before = posts().length;
+    await page.getByRole("button", { name: "LinkedIn", exact: true }).click();
+    await page.getByRole("button", { name: "Post to my LinkedIn" }).click({ timeout: 30_000 });
+    await expect(page.getByRole("alert")).toHaveText(message, { timeout: 15_000 });
+    await expect(page.getByRole("button", { name: "Post to my LinkedIn" })).toBeEnabled();
+    expect(posts()).toHaveLength(before);
+  });
+}
+
+test("the LinkedIn button stays hidden until LinkedIn is set up", async ({ page }) => {
+  const asked = page.waitForResponse("**/functions/v1/linkedin-share");
+  await page.route("**/functions/v1/linkedin-share", (route) =>
+    route.fulfill({ status: 503, json: { error: "LinkedIn sharing is not set up yet." }, headers: { "Access-Control-Allow-Origin": "*" } }),
+  );
+  await recap(page);
+  await asked;
+  await expect(page.getByRole("button", { name: "Download" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "LinkedIn", exact: true })).toHaveCount(0);
 });

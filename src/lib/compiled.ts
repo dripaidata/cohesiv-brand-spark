@@ -96,7 +96,7 @@ export function signInOrigin() {
 
 export const callbackUrl = () => `${window.location.origin}/compiled/callback`;
 
-function newState() {
+export function newState() {
   const bytes = new Uint8Array(24);
   crypto.getRandomValues(bytes);
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
@@ -132,7 +132,7 @@ export function checkState(returned: string | null, fromInstall = false) {
 }
 
 /** The backend puts a plain-words reason in the body of a failed answer. Read it, or use a general message. */
-async function failureReason(error: unknown, data: { error?: unknown } | null): Promise<string> {
+export async function failureReason(error: unknown, data: { error?: unknown } | null): Promise<string> {
   let reason = data?.error;
   const response = (error as { context?: unknown } | null)?.context;
   if (response instanceof Response) {

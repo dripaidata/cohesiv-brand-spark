@@ -2,6 +2,8 @@ import { useRef, useState, type ReactNode } from "react";
 import { Check, ChevronLeft, ChevronRight, Copy, Download, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { toPng } from "html-to-image";
+import { zipSync } from "fflate";
+import LinkedInShare, { type RenderedCard } from "@/components/compiled/LinkedInShare";
 import logo from "@/assets/logo-full.png";
 import {
   MONTHS,
@@ -457,24 +459,33 @@ const CompiledStory = ({ data }: { data: CompiledResult }) => {
 
   const renderSelected = async () => {
     await document.fonts.ready;
-    const files: File[] = [];
+    const made: RenderedCard[] = [];
     for (const i of [...selected].sort((a, b) => a - b)) {
       const el = cardEls.current[i];
       if (!el) continue;
       const url = await toPng(el, { pixelRatio: 3, cacheBust: true });
-      files.push(dataUrlToFile(url, `github-compiled-${data.year}-${String(i + 1).padStart(2, "0")}-${cards[i].key}.png`));
+      made.push({
+        file: dataUrlToFile(url, `repo-compiled-${data.year}-${String(i + 1).padStart(2, "0")}-${cards[i].key}.png`),
+        alt: `${cards[i].eyebrow}. ${data.year} Repo Compiled by Drip AI and Data.`,
+      });
     }
-    return files;
+    return made;
   };
 
-  const download = (files: File[]) => {
-    for (const f of files) {
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(f);
-      a.download = f.name;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  /** One card saves as an image. Several save as one zip. */
+  const download = async (files: File[]) => {
+    let file = files[0];
+    if (files.length > 1) {
+      const entries = await Promise.all(files.map(async (f) => [f.name, new Uint8Array(await f.arrayBuffer())] as const));
+      // PNGs are already compressed, so just pack them.
+      const zip = zipSync(Object.fromEntries(entries), { level: 0 });
+      file = new File([zip], `repo-compiled-${data.year}.zip`, { type: "application/zip" });
     }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(file);
+    a.download = file.name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
   };
 
   const onShare = async (mode: "share" | "download") => {
@@ -484,12 +495,12 @@ const CompiledStory = ({ data }: { data: CompiledResult }) => {
     }
     setBusy(true);
     try {
-      const files = ready ?? (await renderSelected());
+      const files = ready ?? (await renderSelected()).map((c) => c.file);
       if (mode === "download") {
-        download(files);
+        await download(files);
       } else if (!navigator.canShare?.({ files })) {
-        download(files);
-        toast.success("Saved as images. Your browser can't share files directly.");
+        await download(files);
+        toast.success("Saved to your downloads. Your browser can't share files directly.");
       } else {
         await share(files);
       }
@@ -514,8 +525,8 @@ const CompiledStory = ({ data }: { data: CompiledResult }) => {
         return;
       }
       setReady(null);
-      download(files);
-      toast.success("Your browser wouldn't share these, so we saved them as images.");
+      await download(files);
+      toast.success("Your browser wouldn't share these, so we saved them to your downloads.");
     }
   };
 
@@ -552,6 +563,7 @@ const CompiledStory = ({ data }: { data: CompiledResult }) => {
           >
             <Share2 className="h-4 w-4" /> {busy ? "Making images..." : ready ? "Share now" : "Share"}
           </button>
+          <LinkedInShare disabled={busy || !selected.size} defaultText={shareText} render={renderSelected} />
           <button
             onClick={() => onShare("download")}
             disabled={busy}

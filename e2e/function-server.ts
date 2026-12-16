@@ -1,9 +1,10 @@
-// Runs the real github-compiled function with a stand-in for GitHub and the database.
+// Runs the real github-compiled and linkedin-share functions with stand-ins for GitHub, LinkedIn and the database.
 // Only outgoing calls are faked. Nothing here touches real accounts, secrets or data.
 //
 // The sign-in code says which case to play: "good-<n>" (one personal account),
 // "good-<n>-org" (an organization too), "good-<n>-none" (app not installed),
 // "badsecret" (our setup is wrong). Anything else, or a reused code, is expired.
+// For LinkedIn: "li-<n>" works, "li-<n>-denied" lacks permission to post.
 
 const LOG = Deno.env.get('E2E_LOG')!
 const year = new Date().getUTCMonth() === 0 ? new Date().getUTCFullYear() - 1 : new Date().getUTCFullYear()
@@ -75,6 +76,46 @@ globalThis.fetch = async (input, init) => {
     return reply({ message: 'Not Found' }, 404)
   }
 
+  if (url.href === 'https://www.linkedin.com/oauth/v2/accessToken') {
+    const form = new URLSearchParams(String(init?.body))
+    const code = form.get('code') ?? ''
+    const complete = ['client_id', 'client_secret', 'redirect_uri'].every((k) => form.get(k))
+    if (!complete || form.get('grant_type') !== 'authorization_code' || !code.startsWith('li-') || used.has(code)) {
+      return reply({ error: 'invalid_request' }, 401)
+    }
+    used.add(code)
+    return reply({ access_token: `token-${code}` })
+  }
+  if (url.hostname === 'api.linkedin.com' || url.hostname === 'upload.linkedin.test') {
+    const token = headers.get('authorization')?.replace('Bearer ', '') ?? ''
+    if (!token.startsWith('token-li-')) return reply({}, 401)
+    if (url.pathname === '/v2/userinfo') return reply({ sub: 'me123', name: 'Octo Cat' })
+    if (url.hostname === 'upload.linkedin.test') {
+      const bytes = init?.body as Uint8Array
+      // A PNG's width and height sit at fixed places in its header.
+      const view = new DataView(bytes.buffer, bytes.byteOffset)
+      log({ type: 'li-upload', image: url.pathname.slice(1), method: init?.method, width: view.getUint32(16), height: view.getUint32(20) })
+      return reply({}, 201)
+    }
+    if (!/^20\d{4}$/.test(headers.get('linkedin-version') ?? '') || headers.get('x-restli-protocol-version') !== '2.0.0') {
+      return reply({ code: 'VERSION_MISSING' }, 400)
+    }
+    const payload = JSON.parse(bodyText)
+    if (url.pathname === '/rest/images' && url.searchParams.get('action') === 'initializeUpload') {
+      if (token.endsWith('-denied')) return reply({ code: 'ACCESS_DENIED' }, 403)
+      if (payload.initializeUploadRequest.owner !== 'urn:li:person:me123') return reply({}, 400)
+      const n = crypto.randomUUID()
+      return reply({ value: { uploadUrl: `https://upload.linkedin.test/${n}`, image: `urn:li:image:${n}` } })
+    }
+    if (url.pathname === '/rest/posts') {
+      const many = payload.content.multiImage?.images
+      if (many && (many.length < 2 || many.length > 20)) return reply({}, 400)
+      log({ type: 'li-post', payload })
+      return new Response(null, { status: 201, headers: { 'x-restli-id': 'urn:li:share:777' } })
+    }
+    return reply({}, 404)
+  }
+
   if (url.hostname === 'db.test') {
     log({ type: 'saved', path: url.pathname, row: JSON.parse(bodyText) })
     return reply(null, 201)
@@ -85,4 +126,12 @@ globalThis.fetch = async (input, init) => {
   return realFetch(input, init)
 }
 
-await import('../supabase/functions/github-compiled/index.ts')
+// Each function starts its own server. Collect them and run both behind one address, as Supabase does.
+type Handler = (req: Request) => Response | Promise<Response>
+const handlers: Record<string, Handler> = {}
+const realServe = Deno.serve
+for (const name of ['github-compiled', 'linkedin-share']) {
+  Object.defineProperty(Deno, 'serve', { configurable: true, value: (h: Handler) => (handlers[name] = h) })
+  await import(`../supabase/functions/${name}/index.ts`)
+}
+realServe((req) => handlers[new URL(req.url).pathname.split('/').pop()!]?.(req) ?? new Response('Not found', { status: 404 }))

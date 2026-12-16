@@ -1,4 +1,4 @@
-// Asks the deployed github-compiled function whether it matches this copy of the repo.
+// Asks the deployed Compiled functions whether they match this copy of the repo.
 // Run after merging and redeploying:  npm run check:live
 // Uses only the public key and a made-up sign-in code. It signs nobody in and saves nothing.
 import { readFileSync } from "node:fs";
@@ -52,5 +52,21 @@ report(
 );
 const nonsense = await call(sites[0], { ...finish, mode: "nonsense" });
 report(nonsense.data.error === "Bad request", "The function understands the accounts and build steps", `Answer: ${nonsense.status} ${nonsense.data.error ?? ""}`);
+
+// LinkedIn sharing. Its secret can't be checked here: LinkedIn rejects a made-up code before it looks at the secret.
+const liSource = readFileSync(new URL("../supabase/functions/linkedin-share/index.ts", import.meta.url), "utf8");
+const liExpected = liSource.match(/^const VERSION = '(.+)'$/m)?.[1];
+for (const site of sites) {
+  const res = await fetch(`${env.VITE_SUPABASE_URL}/functions/v1/linkedin-share`, {
+    method: "POST",
+    headers: { Origin: site, apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "start", state: "live-check-0123456789", redirectUri: `${site}/compiled/linkedin` }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (site === sites[0]) {
+    report(data.version === liExpected, "The deployed LinkedIn function matches the repo", `Repo is ${liExpected}, deployed is ${data.version ?? "missing"}. Ask Lovable to deploy linkedin-share.`);
+  }
+  report(res.status === 200 && !!data.authorizeUrl, `LinkedIn posting can start from ${site}`, `Answer: ${res.status} ${data.error ?? ""}`);
+}
 
 process.exit(failed ? 1 : 0);
