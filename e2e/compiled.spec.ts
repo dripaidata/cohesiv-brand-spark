@@ -1,0 +1,122 @@
+import { readFileSync } from "node:fs";
+import { expect, test, type Page } from "@playwright/test";
+
+/** What the stand-in GitHub should do the next time the site sends someone there. */
+type GitHub = { suffix: "" | "-org" | "-none"; code?: string; visits: string[] };
+let counter = 0;
+
+const logged = () =>
+  readFileSync(process.env.E2E_LOG!, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
+
+/** Plays GitHub's side: checks the link we sent, then returns the person to our site as GitHub does. */
+async function fakeGitHub(page: Page): Promise<GitHub> {
+  const gh: GitHub = { suffix: "", visits: [] };
+  const sendBack = (params: Record<string, string>, to: string) => {
+    const back = new URL(to);
+    for (const [k, v] of Object.entries(params)) back.searchParams.set(k, v);
+    return { contentType: "text/html", body: `<script>location.replace(${JSON.stringify(back.href)})</script>` };
+  };
+  const nextCode = () => gh.code ?? `good-${Date.now()}${counter++}${gh.suffix}`;
+
+  await page.route("https://github.com/**", async (route) => {
+    const url = new URL(route.request().url());
+    const callback = `${test.info().project.use.baseURL}/compiled/callback`;
+    if (url.pathname === "/login/oauth/authorize") {
+      gh.visits.push("sign-in");
+      expect(url.searchParams.get("client_id")).toBe("test-client");
+      expect(url.searchParams.get("redirect_uri")).toBe(callback);
+      return route.fulfill(sendBack({ code: nextCode(), state: url.searchParams.get("state")! }, callback));
+    }
+    if (url.pathname === "/apps/drip-code-wrapped/installations/new") {
+      gh.visits.push("install");
+      gh.suffix = "-org";
+      // GitHub's install screen can drop the state value.
+      return route.fulfill(sendBack({ code: nextCode(), installation_id: "2", setup_action: "install" }, callback));
+    }
+    return route.abort();
+  });
+  return gh;
+}
+
+// The function allows 10 calls a minute per visitor, so each test arrives from its own address.
+test.beforeEach(async ({ page }, info) => {
+  const n = 1 + (info.workerIndex * 50 + counter++) % 250;
+  await page.setExtraHTTPHeaders({ "x-forwarded-for": `203.0.113.${n}` });
+});
+
+async function connect(page: Page, email = "person@example.com") {
+  await page.goto("/compiled");
+  await page.getByLabel("Email", { exact: true }).first().fill(email);
+  await page.getByRole("button", { name: "Sign in with GitHub" }).click();
+}
+
+test("email to recap, across two accounts, counting only the picked repos", async ({ page }) => {
+  const crashes: string[] = [];
+  page.on("pageerror", (e) => crashes.push(e.message));
+  const gh = await fakeGitHub(page);
+  const email = `Journey${Date.now()}@Example.com`;
+
+  await connect(page, email);
+  await expect(page.getByRole("heading", { name: "Pick what counts" })).toBeVisible();
+  await expect(page.getByText("Personal · 2 of 2 picked")).toBeVisible();
+  await expect(page).toHaveURL(/\/compiled\/callback$/); // the one-time code is gone from the address bar
+
+  await page.getByRole("button", { name: "Add another account" }).click();
+  await expect(page.getByText("Organization · 1 of 1 picked")).toBeVisible();
+
+  await page.getByRole("checkbox", { name: "beta" }).uncheck();
+  await page.getByRole("button", { name: "Build my recap from 2 repos" }).click();
+
+  await expect(page.getByRole("heading", { name: /Octo, here's your year/ })).toBeVisible();
+  await expect(page.getByText("11 of 11 cards picked.")).toBeVisible();
+  // alpha has 5 commits and gamma has 100. beta's 20 must not be counted.
+  await expect(page.getByText("105", { exact: true })).toBeVisible();
+  expect(gh.visits).toEqual(["sign-in", "install", "sign-in"]);
+  expect(crashes).toEqual([]);
+
+  // One recap saved, with no repo names in it, and access cancelled after each of the three visits.
+  const saved = logged().filter((l) => l.type === "saved" && l.row.email === email.toLowerCase());
+  expect(saved).toHaveLength(1);
+  expect(saved[0].row.github_login).toBe("octocat");
+  expect(JSON.stringify(saved[0].row)).not.toMatch(/alpha|beta|gamma|token-/);
+  expect(logged().filter((l) => l.type === "revoked").length).toBeGreaterThanOrEqual(3);
+});
+
+test("someone who has not installed the app can connect an account", async ({ page }) => {
+  const gh = await fakeGitHub(page);
+  gh.suffix = "-none";
+  await connect(page);
+  await expect(page.getByText("No accounts connected yet.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Build my recap" })).toBeDisabled();
+  await page.getByRole("button", { name: "Connect an account" }).click();
+  await expect(page.getByText("Organization · 1 of 1 picked")).toBeVisible();
+});
+
+for (const [name, code, message] of [
+  ["an expired sign-in", "expired", "GitHub sign-in expired. Please start again."],
+  ["a wrong secret on our side", "badsecret", "GitHub sign-in is not set up correctly on our side."],
+]) {
+  test(`${name} shows the real reason`, async ({ page }) => {
+    const gh = await fakeGitHub(page);
+    gh.code = code;
+    await connect(page);
+    await expect(page.getByRole("heading", { name: "That didn't work" })).toBeVisible();
+    await expect(page.getByText(message)).toBeVisible();
+  });
+}
+
+test("an out-of-date backend shows a message, not a blank page", async ({ page }) => {
+  await fakeGitHub(page);
+  // The first released function ignored "accounts" and answered with a recap. This is the December 16 bug.
+  await page.route("**/functions/v1/github-compiled", (route) =>
+    route.request().postDataJSON()?.action === "finish"
+      ? route.fulfill({
+          json: { needsInstall: false, year: 2026, user: { login: "octocat", name: null, avatarUrl: null }, stats: {} },
+          headers: { "Access-Control-Allow-Origin": "*" },
+        })
+      : route.fallback(),
+  );
+  await connect(page);
+  await expect(page.getByRole("heading", { name: "That didn't work" })).toBeVisible();
+  await expect(page.getByText("Something went wrong on our side.")).toBeVisible();
+});
