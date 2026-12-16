@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { ChevronDown, Menu, X } from "lucide-react";
 import logo from "@/assets/logo-full.png";
 import { Button } from "@/components/ui/button";
+import CompiledBanner from "@/components/site/CompiledBanner";
 
 const services = [
   { href: "/data-analytics", label: "Data & Analytics" },
@@ -128,6 +129,7 @@ const Navbar = () => {
           {open ? <X className="size-6" /> : <Menu className="size-6" />}
         </button>
       </nav>
+      <CompiledBanner />
       {open && (
         <div className="border-t border-border/60 bg-background md:hidden">
           <div className="container-wide flex flex-col gap-1 py-4">
