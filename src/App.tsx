@@ -23,6 +23,8 @@ import Privacy from "./pages/Privacy.tsx";
 import Terms from "./pages/Terms.tsx";
 import DataDeletion from "./pages/DataDeletion.tsx";
 import NotFound from "./pages/NotFound.tsx";
+import Compiled from "./pages/Compiled.tsx";
+import CompiledCallback from "./pages/CompiledCallback.tsx";
 
 
 import ScrollToTop from "./components/ScrollToTop.tsx";
@@ -78,6 +80,10 @@ const App = () => (
           />
           <Route path="/labs" element={<Navigate to="/product-development" replace />} />
           <Route path="/labs/dynasty-cap-manager" element={<Navigate to="/labs/dynasty-war-room" replace />} />
+
+          {/* Compiled: GitHub year in review */}
+          <Route path="/compiled" element={<Compiled />} />
+          <Route path="/compiled/callback" element={<CompiledCallback />} />
 
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/terms" element={<Terms />} />

@@ -9,3 +9,6 @@ project_id = "qlwhoyxetrqwqjridvwn"
 
   [functions.notify-consultation]
     verify_jwt = false
+
+  [functions.github-compiled]
+    verify_jwt = false

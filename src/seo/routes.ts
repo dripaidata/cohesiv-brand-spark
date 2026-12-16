@@ -143,6 +143,19 @@ export const ROUTE_SEO = {
     changefreq: "monthly",
     priority: "0.6",
   },
+  "/compiled": {
+    path: "/compiled",
+    title: "Compiled: your year in code | Drip AI & Data",
+    description:
+      "Your year in code as a shareable story: when you build, how fast you ship, your longest streak and your builder type. Read-only GitHub access.",
+    noindex: true,
+  },
+  "/compiled/callback": {
+    path: "/compiled/callback",
+    title: "Your year, compiled | Drip AI & Data",
+    description: "Building your year in code.",
+    noindex: true,
+  },
   "/privacy": {
     path: "/privacy",
     title: "Privacy Policy | Drip AI & Data",
