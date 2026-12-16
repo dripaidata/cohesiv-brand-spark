@@ -38,24 +38,24 @@ const CompiledBanner = () => {
     >
       <div className="overflow-hidden">
         <div className="border-t border-navy-ink bg-navy-ink text-primary-foreground">
-          <div className="container-wide flex items-center justify-between gap-4 py-2.5">
-            <Link to="/compiled" className="group flex min-w-0 items-center gap-3 text-sm">
+          <div className="container-wide flex items-center justify-between gap-6 py-5 md:py-6">
+            <Link to="/compiled" className="group flex min-w-0 items-center gap-4 text-base md:text-lg">
               <span className="eyebrow shrink-0 text-cyan">New</span>
               <span className="truncate">
                 <span className="font-medium">2026 Repo Compiled.</span>{" "}
                 <span className="hidden text-primary-foreground/70 sm:inline">Your year in code, built from your GitHub.</span>
               </span>
               <span className="inline-flex shrink-0 items-center gap-1 font-medium text-cyan">
-                Get yours <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+                Get yours <ArrowRight className="size-5 transition-transform group-hover:translate-x-0.5" />
               </span>
             </Link>
             <button
               type="button"
               aria-label="Close announcement"
               onClick={close}
-              className="shrink-0 rounded-sm p-1 text-primary-foreground/70 transition-colors hover:text-cyan"
+              className="shrink-0 rounded-sm p-2 text-primary-foreground/70 transition-colors hover:text-cyan"
             >
-              <X className="size-4" />
+              <X className="size-5" />
             </button>
           </div>
         </div>
