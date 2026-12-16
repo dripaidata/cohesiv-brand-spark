@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { ArrowRight, X } from "lucide-react";
+import compiledIcon from "@/assets/drip-compiled-app-icon.png.asset.json";
 
 const DISMISS_KEY = "drip-compiled-banner-dismissed";
 
@@ -38,8 +39,9 @@ const CompiledBanner = () => {
     >
       <div className="overflow-hidden">
         <div className="border-t border-navy-ink bg-navy-ink text-primary-foreground">
-          <div className="container-wide flex items-center justify-between gap-6 py-5 md:py-6">
-            <Link to="/compiled" className="group flex min-w-0 items-center gap-4 text-base md:text-lg">
+          <div className="container-wide flex items-center justify-between gap-3 py-5 md:gap-6 md:py-6">
+            <Link to="/compiled" className="group flex min-w-0 flex-wrap items-center gap-3 text-base md:flex-nowrap md:gap-4 md:text-lg">
+              <img src={compiledIcon.url} alt="Repo Compiled logo" className="size-10 shrink-0 rounded-lg object-contain md:size-12" />
               <span className="eyebrow shrink-0 text-cyan">New</span>
               <span className="truncate">
                 <span className="font-medium">2026 Repo Compiled.</span>{" "}
