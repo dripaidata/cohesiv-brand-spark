@@ -182,7 +182,7 @@ async function publish(token: string, text: string, images: { alt: string; bytes
       const put = await fetch(value.uploadUrl, {
         method: 'PUT',
         headers: { ...auth, 'Content-Type': 'image/png' },
-        body: bytes,
+        body: new Uint8Array(bytes),
       })
       if (!put.ok) throw new Error('upload')
       return { id: value.image as string, altText: alt }
