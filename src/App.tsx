@@ -23,6 +23,8 @@ import Privacy from "./pages/Privacy.tsx";
 import Terms from "./pages/Terms.tsx";
 import DataDeletion from "./pages/DataDeletion.tsx";
 import NotFound from "./pages/NotFound.tsx";
+import Wrapped from "./pages/Wrapped.tsx";
+import WrappedCallback from "./pages/WrappedCallback.tsx";
 
 
 import ScrollToTop from "./components/ScrollToTop.tsx";
@@ -78,6 +80,10 @@ const App = () => (
           />
           <Route path="/labs" element={<Navigate to="/product-development" replace />} />
           <Route path="/labs/dynasty-cap-manager" element={<Navigate to="/labs/dynasty-war-room" replace />} />
+
+          {/* GitHub Wrapped */}
+          <Route path="/wrapped" element={<Wrapped />} />
+          <Route path="/wrapped/callback" element={<WrappedCallback />} />
 
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/terms" element={<Terms />} />

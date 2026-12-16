@@ -83,6 +83,33 @@ export type Database = {
         }
         Relationships: []
       }
+      wrapped_runs: {
+        Row: {
+          created_at: string
+          email: string
+          github_login: string
+          id: string
+          stats: Json
+          year: number
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          github_login: string
+          id?: string
+          stats: Json
+          year: number
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          github_login?: string
+          id?: string
+          stats?: Json
+          year?: number
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
