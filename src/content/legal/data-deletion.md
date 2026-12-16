@@ -1,7 +1,7 @@
 # Data Deletion
 
 **Drip AI & Data LLC**
-**Last updated: August 5, 2026**
+**Last updated: December 16, 2026**
 
 This page explains how to delete data associated with Drip AI & Data products and with our website.
 
@@ -9,7 +9,7 @@ This page explains how to delete data associated with Drip AI & Data products an
 
 ## Product data
 
-**Drip products run on your own computer or infrastructure.** Your configuration, connected-account credentials, generated content, and history are stored on your system, not on servers we control. We cannot access this data, and we cannot delete it for you.
+**Drip products run on your own computer or infrastructure.** Your configuration, connected-account credentials, generated content, and history are stored on your system, not on servers we control. We cannot access this data, and we cannot delete it for you. Repo Compiled, a feature of our website, works differently and is covered below.
 
 Deleting it is straightforward, and entirely under your control.
 
@@ -38,7 +38,7 @@ Deleting local data does not remove content you have already published to a thir
 
 ## Data we hold
 
-We hold a limited amount of information directly: website analytics, inquiries and correspondence, and licensing and billing records.
+We hold a limited amount of information directly: website analytics, Repo Compiled information, inquiries and correspondence, and licensing and billing records.
 
 To request deletion, email **danny@dripaidata.com** with the subject line **"Data Deletion Request"** from the email address associated with your inquiry or account.
 
@@ -47,6 +47,7 @@ To request deletion, email **danny@dripaidata.com** with the subject line **"Dat
 - Your inquiry and correspondence history
 - Your marketing and newsletter subscription
 - Website analytics associated with you, where identifiable
+- Your Repo Compiled email, GitHub username, and recap statistics
 
 **Timing.** Processed within 30 days. Residual copies in backups are purged on a rolling schedule and removed within 90 days.
 
@@ -58,9 +59,17 @@ To request deletion, email **danny@dripaidata.com** with the subject line **"Dat
 
 ---
 
+## Repo Compiled
+
+Repo Compiled runs on our website, so we hold the email address you entered, your GitHub username, and your recap statistics. To delete them, email **danny@dripaidata.com** with the subject line **"Data Deletion Request"** and include the email address and GitHub username you used.
+
+To remove its access, uninstall the app in your GitHub settings under Applications, and remove Repo Compiled in your LinkedIn settings under permitted services. Posts you published to LinkedIn stay there until you delete them on LinkedIn.
+
+---
+
 ## Hosted products
 
-If we later offer a hosted version of any product, where we store your data on our infrastructure, in-product deletion controls and the corresponding practices will be described here and in supplemental terms. Nothing on this page currently describes a hosted service.
+If we later offer a hosted version of any product, where we store your data on our infrastructure, in-product deletion controls and the corresponding practices will be described here and in supplemental terms. Repo Compiled, described above, is the only hosted service covered by this page today.
 
 ---
 

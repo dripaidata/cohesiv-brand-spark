@@ -2,13 +2,13 @@
 
 **Drip AI & Data LLC**
 **Effective date: August 5, 2026**
-**Last updated: August 5, 2026**
+**Last updated: December 16, 2026**
 
 Drip AI & Data LLC ("Drip," "we," "us") respects your privacy. This policy explains what information we collect, how we use it, who we share it with, and the choices you have.
 
 This policy covers:
 
-- **dripaidata.com** — our website, including forms, downloads, and newsletter signups
+- **dripaidata.com** — our website, including forms, downloads, newsletter signups, and Repo Compiled
 - **Our Products** — the software applications Drip develops and makes available, including Dynasty War Room and Congressional Trades Fund
 - **Client communications** — email, scheduling, and inquiry handling
 
@@ -22,10 +22,11 @@ Consulting engagements are governed by the Master Services Agreement and Stateme
 
 This means that for most information processed by our Products, **we are not the party holding it.** You are. We cannot access it, retrieve it, or delete it on your behalf.
 
-Two exceptions apply, and both are described below:
+Three exceptions apply, and each is described below:
 
 - Information you send us directly, such as support requests or account inquiries
 - Information transmitted to third-party AI providers and connected services when the Product runs, which is covered in sections 3 and 4
+- Repo Compiled, a feature of our website that runs on servers we use rather than on your computer, which is covered in section 2.4
 
 If we later offer a hosted version of any Product, where we store your data on our infrastructure, that version will be accompanied by supplemental terms describing the additional practices that apply. This policy will be updated before any such version is made available.
 
@@ -55,6 +56,18 @@ When you run one of our Products, it works with information stored locally on yo
 
 **We do not receive, store, or have access to any of this.** It remains on your system under your control.
 
+### 2.4 Repo Compiled
+
+Repo Compiled is a feature of our website that builds a recap of your year in code. It runs online, not on your computer.
+
+**What we save.** The email address you enter, your GitHub username, the year, and your recap statistics, such as commit counts, active days, languages, and builder type.
+
+**What we read but do not save.** With your permission, we read your GitHub profile, the list of accounts and repositories you connect, and commit and pull request activity in the repositories you choose. This includes commit messages, which we check for the names of AI coding tools. We do not save your code, repository names, commit messages, or your GitHub access. We ask GitHub to cancel that access as soon as each step is finished.
+
+**If you post to LinkedIn.** With your permission, we use your LinkedIn member ID and send LinkedIn the images and text you approved. We do not save your LinkedIn access, your LinkedIn profile, or the post.
+
+**Your controls.** You can remove the GitHub app in your GitHub settings under Applications, remove LinkedIn access in your LinkedIn settings under permitted services, and ask us to delete what we saved by emailing danny@dripaidata.com.
+
 ---
 
 ## 3. Artificial intelligence and third-party model providers
@@ -82,6 +95,8 @@ We may add or change supported providers as our Products evolve. When we do, we 
 
 Our Products are designed to work with third-party services you authorize — social media platforms, email systems, CRM tools, data platforms, and similar systems.
 
+This section covers Products that run on your system. For Repo Compiled, see section 2.4.
+
 Credentials for these services are stored locally on your system. When the Product retrieves data from or sends data to a connected service, that exchange is between your system and that service. Drip is not a party to it and does not receive a copy.
 
 Your use of each connected service remains governed by that service's own terms and privacy policy.
@@ -90,10 +105,11 @@ Your use of each connected service remains governed by that service's own terms 
 
 ## 5. How we use information
 
-We use the information we actually receive — website analytics, inquiries, and licensing and support communications — to:
+We use the information we actually receive — website analytics, inquiries, Repo Compiled information, and licensing and support communications — to:
 
 - Respond to inquiries and provide support
 - License, deliver, and maintain our Products
+- Build your Repo Compiled recap, and email you about next year's edition. You can opt out at any time
 - Understand and improve our website
 - Send administrative messages
 - Send marketing communications, where you have opted in and subject to your right to opt out at any time
@@ -109,6 +125,8 @@ We use the information we actually receive — website analytics, inquiries, and
 
 **Service providers.** Companies that host our website, provide analytics, deliver email, and process payments, acting on our instructions and bound by confidentiality obligations. These currently include PostHog and Google Workspace.
 
+**Services you choose to use with Repo Compiled.** GitHub, when you sign in to build a recap, and LinkedIn, when you choose to post one.
+
 **Professional advisors.** Our attorneys, accountants, and insurers, where necessary and under a duty of confidentiality.
 
 **Legal and safety.** Where required by law, subpoena, or legal process, or where we believe disclosure is necessary to protect rights, safety, or property.
@@ -123,6 +141,7 @@ We use the information we actually receive — website analytics, inquiries, and
 |---|---|
 | Website inquiries and marketing contacts | Until you unsubscribe or request deletion, then removed within 30 days |
 | Website analytics | Up to 12 months |
+| Repo Compiled email, GitHub username, and recap statistics | Until you request deletion, then removed within 30 days |
 | Licensing and support correspondence | Duration of the relationship plus 3 years |
 | Billing and financial records | 7 years, as required for tax and accounting |
 | Product data on your machine | Controlled by you. See our [Data Deletion](https://dripaidata.com/data-deletion) page. |
@@ -145,7 +164,7 @@ We will respond to rights requests within 30 days, or sooner where required by l
 
 ## 9. Security
 
-For information we hold — website data, inquiries, and business records — we use encrypted transmission, reputable hosted services with their own security programs, and access limited to those who need it.
+For information we hold — website data, Repo Compiled information, inquiries, and business records — we use encrypted transmission, reputable hosted services with their own security programs, and access limited to those who need it.
 
 For information held by a Product on your own system, security is your responsibility. We recommend full-disk encryption, a strong account password, and keeping your operating system current.
 
