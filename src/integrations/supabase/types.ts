@@ -14,6 +14,34 @@ export type Database = {
   }
   public: {
     Tables: {
+      compiled_runs: {
+        Row: {
+          created_at: string
+          email: string
+          github_login: string
+          id: string
+          stats: NonNullable<Json>
+          year: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email: string
+          github_login: string
+          id?: string
+          stats: NonNullable<Json>
+          year: number
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          github_login?: string
+          id?: string
+          stats?: NonNullable<Json>
+          year?: number
+        }
+        Relationships: []
+      }
       consultation_submissions: {
         Row: {
           challenges: string
@@ -87,7 +115,16 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      compiled_run_counts: {
+        Row: {
+          day: string | null
+          runs: number | null
+          unique_emails: number | null
+          unique_github_users: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
     }
     Functions: {
       [_ in never]: never
