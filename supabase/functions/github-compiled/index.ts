@@ -18,6 +18,10 @@ import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors'
 import { z } from 'npm:zod@3.23.8'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
+// Change this whenever this file changes. "start" reports it, and `npm run check:live` compares it
+// with the deployed copy, so a missed redeploy is caught before a person hits it.
+const VERSION = '2026-12-16.2'
+
 const API = 'https://api.github.com'
 const APP_SLUG = Deno.env.get('GITHUB_APP_SLUG') ?? 'drip-code-wrapped'
 const ALLOWED_ORIGINS = (
@@ -106,7 +110,7 @@ Deno.serve(async (req) => {
     authorize.searchParams.set('state', body.state)
     const install = new URL(`https://github.com/apps/${APP_SLUG}/installations/new`)
     install.searchParams.set('state', body.state)
-    return json({ authorizeUrl: authorize.toString(), installUrl: install.toString() })
+    return json({ authorizeUrl: authorize.toString(), installUrl: install.toString(), version: VERSION })
   }
 
   // finish: swap the one-time code for a token, build the recap, revoke the token.
@@ -122,7 +126,14 @@ Deno.serve(async (req) => {
   })
   const tokenJson = await tokenRes.json().catch(() => ({}))
   const token: string | undefined = tokenJson?.access_token
-  if (!token) return json({ error: 'GitHub sign-in expired. Please start again.' }, 400)
+  if (!token) {
+    // Our setup being wrong is not the same as the person's sign-in expiring, so say which it was.
+    const setupProblem =
+      tokenRes.status === 404 ||
+      ['incorrect_client_credentials', 'redirect_uri_mismatch'].includes(tokenJson?.error)
+    if (setupProblem) return json({ error: 'GitHub sign-in is not set up correctly on our side.' }, 503)
+    return json({ error: 'GitHub sign-in expired. Please start again.' }, 400)
+  }
 
   try {
     if (body.mode === 'accounts') return json(await listAccounts(token))

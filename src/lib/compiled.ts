@@ -101,13 +101,24 @@ export function checkState(returned: string | null, fromInstall = false) {
   return fromInstall;
 }
 
+/** The backend puts a plain-words reason in the body of a failed answer. Read it, or use a general message. */
+async function failureReason(error: unknown, data: { error?: unknown } | null): Promise<string> {
+  let reason = data?.error;
+  const response = (error as { context?: unknown } | null)?.context;
+  if (response instanceof Response) {
+    const body = await response.json().catch(() => null);
+    reason = body?.error;
+  }
+  return typeof reason === "string" && reason ? reason : "Something went wrong. Please try again.";
+}
+
 async function finish(code: string, email: string, mode: CompiledMode) {
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const repos = mode === "build" ? savedPicked() ?? undefined : undefined;
   const { data, error } = await supabase.functions.invoke("github-compiled", {
     body: { action: "finish", code, email, redirectUri: callbackUrl(), tz, mode, repos },
   });
-  if (error || !data || data.error) throw new Error(data?.error ?? "Something went wrong");
+  if (error || !data || data.error) throw new Error(await failureReason(error, data));
   return data;
 }
 
