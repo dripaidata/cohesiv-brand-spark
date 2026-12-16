@@ -31,6 +31,8 @@ export default defineConfig({
         E2E_LOG: process.env.E2E_LOG,
         GITHUB_CLIENT_ID: "test-client",
         GITHUB_CLIENT_SECRET: "test-only",
+        LINKEDIN_CLIENT_ID: "li-client",
+        LINKEDIN_CLIENT_SECRET: "test-only",
         COMPILED_ALLOWED_ORIGINS: SITE,
         SUPABASE_URL: "http://db.test",
         SUPABASE_SERVICE_ROLE_KEY: "test-only",

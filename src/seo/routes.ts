@@ -156,6 +156,12 @@ export const ROUTE_SEO = {
     description: "Building your year in code.",
     noindex: true,
   },
+  "/compiled/linkedin": {
+    path: "/compiled/linkedin",
+    title: "Back to your recap | Drip AI & Data",
+    description: "Returning to your year in code.",
+    noindex: true,
+  },
   "/privacy": {
     path: "/privacy",
     title: "Privacy Policy | Drip AI & Data",

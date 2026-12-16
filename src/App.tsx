@@ -25,6 +25,7 @@ import DataDeletion from "./pages/DataDeletion.tsx";
 import NotFound from "./pages/NotFound.tsx";
 import Compiled from "./pages/Compiled.tsx";
 import CompiledCallback from "./pages/CompiledCallback.tsx";
+import CompiledLinkedIn from "./pages/CompiledLinkedIn.tsx";
 
 
 import ScrollToTop from "./components/ScrollToTop.tsx";
@@ -85,6 +86,7 @@ const App = () => (
           {/* Compiled: GitHub year in review */}
           <Route path="/compiled" element={<CompiledErrorBoundary><Compiled /></CompiledErrorBoundary>} />
           <Route path="/compiled/callback" element={<CompiledErrorBoundary><CompiledCallback /></CompiledErrorBoundary>} />
+          <Route path="/compiled/linkedin" element={<CompiledErrorBoundary><CompiledLinkedIn /></CompiledErrorBoundary>} />
 
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/terms" element={<Terms />} />
