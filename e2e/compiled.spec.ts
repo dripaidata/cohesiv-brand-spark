@@ -67,10 +67,14 @@ test("email to recap, across two accounts, counting only the picked repos", asyn
   await page.getByRole("checkbox", { name: "beta" }).uncheck();
   await page.getByRole("button", { name: "Build my recap from 2 repos" }).click();
 
-  await expect(page.getByRole("heading", { name: /Octo, here's your year/ })).toBeVisible();
-  await expect(page.getByText("11 of 11 cards picked.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Octo's year in code" })).toBeVisible();
+  await expect(page.getByText("10 of 10 cards picked.")).toBeVisible();
   // alpha has 5 commits and gamma has 100. beta's 20 must not be counted.
-  await expect(page.getByText("105", { exact: true })).toBeVisible();
+  await expect(page.getByText("105", { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("article")).toHaveCount(10);
+  await expect(page.getByRole("article").getByAltText("Drip AI & Data")).toHaveCount(10);
+  // 100 of the 105 commits are in the organization's repo.
+  await expect(page.getByRole("article").filter({ hasText: "Where the work went" })).toContainText("Organizations95%");
   expect(gh.visits).toEqual(["sign-in", "install", "sign-in"]);
   expect(crashes).toEqual([]);
 
@@ -119,4 +123,41 @@ test("an out-of-date backend shows a message, not a blank page", async ({ page }
   await connect(page);
   await expect(page.getByRole("heading", { name: "That didn't work" })).toBeVisible();
   await expect(page.getByText("Something went wrong on our side.")).toBeVisible();
+});
+
+/** Gets to a finished recap, with a share sheet that follows Chrome's rules and records what it was given. */
+async function recapWithShareSheet(page: Page, clickExpires = false) {
+  await page.addInitScript((expires) => {
+    const w = window as unknown as { shared: number[]; refusals: number };
+    w.shared = [];
+    w.refusals = 0;
+    navigator.canShare = () => true;
+    navigator.share = async ({ files = [] } = {}) => {
+      if (files.length > 10 || (expires && w.refusals === 0)) {
+        w.refusals++;
+        throw new DOMException("Permission denied", "NotAllowedError");
+      }
+      w.shared.push(files.length);
+    };
+  }, clickExpires);
+  await fakeGitHub(page);
+  await connect(page);
+  await page.getByRole("button", { name: "Build my recap from 2 repos" }).click();
+  await expect(page.getByText("10 of 10 cards picked.")).toBeVisible();
+}
+const shared = (page: Page) => page.evaluate(() => (window as unknown as { shared: number[] }).shared);
+
+// Chrome refuses more than 10 files at once, so this also fails if an 11th card is ever added.
+test("sharing every card opens the share sheet", async ({ page }) => {
+  await recapWithShareSheet(page);
+  await page.getByRole("button", { name: "Share", exact: true }).click();
+  await expect.poll(() => shared(page), { timeout: 30_000 }).toEqual([10]);
+});
+
+test("if making the images takes too long, one more click shares them", async ({ page }) => {
+  await recapWithShareSheet(page, true);
+  await page.getByRole("button", { name: "Share", exact: true }).click();
+  await page.getByRole("button", { name: "Share now" }).click({ timeout: 30_000 });
+  await expect.poll(() => shared(page)).toEqual([10]);
+  await expect(page.getByRole("button", { name: "Share", exact: true })).toBeVisible();
 });
