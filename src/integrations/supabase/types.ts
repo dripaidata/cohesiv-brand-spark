@@ -28,6 +28,7 @@ export type Database = {
           services: string[]
           title: string | null
         }
+        ComputedFields: never
         Insert: {
           challenges: string
           company: string
@@ -65,6 +66,7 @@ export type Database = {
           name: string
           offer: string | null
         }
+        ComputedFields: never
         Insert: {
           company: string
           created_at?: string
@@ -80,33 +82,6 @@ export type Database = {
           id?: string
           name?: string
           offer?: string | null
-        }
-        Relationships: []
-      }
-      compiled_runs: {
-        Row: {
-          created_at: string
-          email: string
-          github_login: string
-          id: string
-          stats: Json
-          year: number
-        }
-        Insert: {
-          created_at?: string
-          email: string
-          github_login: string
-          id?: string
-          stats: Json
-          year: number
-        }
-        Update: {
-          created_at?: string
-          email?: string
-          github_login?: string
-          id?: string
-          stats?: Json
-          year?: number
         }
         Relationships: []
       }
