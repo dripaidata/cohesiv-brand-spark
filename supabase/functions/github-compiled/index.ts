@@ -27,7 +27,7 @@ const ALLOWED_ORIGINS = (
   .map((o) => o.trim())
   .filter(Boolean)
 
-const MAX_REPOS = 60
+const MAX_REPOS = 100
 const MAX_COMMIT_PAGES_PER_REPO = 10
 const MAX_PR_PAGES_PER_REPO = 5
 const CONCURRENCY = 6
@@ -45,6 +45,8 @@ const FinishSchema = z.object({
   redirectUri: z.string().url().max(300),
   tz: z.string().max(64).optional(),
   year: z.number().int().min(2008).max(2100).optional(),
+  // accounts: list the GitHub accounts this person has connected. build: make the recap.
+  mode: z.enum(['accounts', 'build']).optional(),
 })
 
 const BodySchema = z.discriminatedUnion('action', [StartSchema, FinishSchema])
@@ -121,6 +123,7 @@ Deno.serve(async (req) => {
   if (!token) return json({ error: 'GitHub sign-in expired. Please start again.' }, 400)
 
   try {
+    if (body.mode === 'accounts') return json(await listAccounts(token))
     const result = await buildRecap(token, body.tz, body.year)
     if (!result.needsInstall && result.stats) await saveRun(body.email, result)
     return json(result)
@@ -273,6 +276,26 @@ async function buildRecap(token: string, tzIn: string | undefined, yearIn: numbe
   })
 
   return { needsInstall: false, user, year, tz, stats: computeStats(commits, prs, reposWithCommits.size, year, tz) }
+}
+
+// The accounts (personal and organizations) this person has installed the app on, with repo counts.
+async function listAccounts(token: string) {
+  const gh = client(token)
+  const me = await gh('/user')
+  if (me.status !== 200) throw new Error('user')
+  const user = { login: me.data.login, name: me.data.name ?? null, avatarUrl: me.data.avatar_url ?? null }
+  const installs = await gh('/user/installations?per_page=100')
+  const list: any[] = installs.data?.installations ?? []
+  const accounts = await pool(list, CONCURRENCY, async (inst) => {
+    const r = await gh(`/user/installations/${inst.id}/repositories?per_page=1`)
+    return {
+      login: inst.account?.login ?? 'unknown',
+      type: inst.account?.type === 'Organization' ? 'organization' : 'personal',
+      avatarUrl: inst.account?.avatar_url ?? null,
+      repoCount: typeof r.data?.total_count === 'number' ? r.data.total_count : 0,
+    }
+  })
+  return { user, accounts }
 }
 
 function validTz(tz: string | undefined) {

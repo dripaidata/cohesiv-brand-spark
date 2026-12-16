@@ -29,10 +29,27 @@ export interface CompiledResult {
 }
 
 const STATE_KEY = "drip-compiled-state";
+const MODE_KEY = "drip-compiled-mode";
 const EMAIL_KEY = "drip-compiled-email";
 
 export const rememberEmail = (email: string) => sessionStorage.setItem(EMAIL_KEY, email);
 export const rememberedEmail = () => sessionStorage.getItem(EMAIL_KEY);
+
+export type CompiledMode = "accounts" | "build";
+export const setMode = (mode: CompiledMode) => sessionStorage.setItem(MODE_KEY, mode);
+export const currentMode = (): CompiledMode => (sessionStorage.getItem(MODE_KEY) === "build" ? "build" : "accounts");
+
+export interface ConnectedAccount {
+  login: string;
+  type: "personal" | "organization";
+  avatarUrl: string | null;
+  repoCount: number;
+}
+
+export interface AccountsResult {
+  user: { login: string; name: string | null; avatarUrl: string | null };
+  accounts: ConnectedAccount[];
+}
 
 export const callbackUrl = () => `${window.location.origin}/compiled/callback`;
 
@@ -53,19 +70,31 @@ export async function startCompiled(): Promise<{ authorizeUrl: string; installUr
   return data;
 }
 
-export function checkState(returned: string | null) {
+/**
+ * The state we sent must come back. GitHub's install screen can drop it, so a return from
+ * installing the app is accepted when this browser started a sign-in in this session.
+ */
+export function checkState(returned: string | null, fromInstall = false) {
   const expected = sessionStorage.getItem(STATE_KEY);
-  return !!expected && !!returned && expected === returned;
+  if (!expected) return false;
+  if (returned) return expected === returned;
+  return fromInstall;
 }
 
-export async function finishCompiled(code: string, email: string): Promise<CompiledResult> {
+async function finish(code: string, email: string, mode: CompiledMode) {
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const { data, error } = await supabase.functions.invoke("github-compiled", {
-    body: { action: "finish", code, email, redirectUri: callbackUrl(), tz },
+    body: { action: "finish", code, email, redirectUri: callbackUrl(), tz, mode },
   });
   if (error || !data || data.error) throw new Error(data?.error ?? "Something went wrong");
-  return data as CompiledResult;
+  return data;
 }
+
+export const finishCompiled = (code: string, email: string) =>
+  finish(code, email, "build") as Promise<CompiledResult>;
+
+export const listAccounts = (code: string, email: string) =>
+  finish(code, email, "accounts") as Promise<AccountsResult>;
 
 export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 export const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
