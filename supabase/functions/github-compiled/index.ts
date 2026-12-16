@@ -47,6 +47,8 @@ const FinishSchema = z.object({
   year: z.number().int().min(2008).max(2100).optional(),
   // accounts: list the GitHub accounts this person has connected. build: make the recap.
   mode: z.enum(['accounts', 'build']).optional(),
+  // Repos the person ticked on our site (owner/name). Only repos the app can already see are used.
+  repos: z.array(z.string().min(3).max(200)).max(1000).optional(),
 })
 
 const BodySchema = z.discriminatedUnion('action', [StartSchema, FinishSchema])
@@ -124,7 +126,7 @@ Deno.serve(async (req) => {
 
   try {
     if (body.mode === 'accounts') return json(await listAccounts(token))
-    const result = await buildRecap(token, body.tz, body.year)
+    const result = await buildRecap(token, body.tz, body.year, body.repos)
     if (!result.needsInstall && result.stats) await saveRun(body.email, result)
     return json(result)
   } catch (_err) {
@@ -204,7 +206,12 @@ type PrFact = { createdAt: Date; mergedAt: Date | null }
 const AI_TRAILER =
   /(co-authored-by:[^\n]*(claude|copilot|cursor|devin|codex|gemini|chatgpt|openai|lovable|windsurf|aider|anthropic))|(generated with \[?claude)|(\[bot\])/i
 
-async function buildRecap(token: string, tzIn: string | undefined, yearIn: number | undefined) {
+async function buildRecap(
+  token: string,
+  tzIn: string | undefined,
+  yearIn: number | undefined,
+  picked?: string[],
+) {
   const gh = client(token)
   const tz = validTz(tzIn) ? tzIn! : 'UTC'
   const now = new Date()
@@ -232,6 +239,12 @@ async function buildRecap(token: string, tzIn: string | undefined, yearIn: numbe
 
   const user = { login, name: me.data.name ?? null, avatarUrl: me.data.avatar_url ?? null }
   if (repoMap.size === 0) return { needsInstall: true, user, year }
+
+  if (picked && picked.length > 0) {
+    const keep = new Set(picked.map((n) => n.toLowerCase()))
+    for (const name of [...repoMap.keys()]) if (!keep.has(name.toLowerCase())) repoMap.delete(name)
+    if (repoMap.size === 0) return { needsInstall: true, user, year }
+  }
 
   const repos = [...repoMap.values()]
     .filter((r) => !r.pushed_at || new Date(r.pushed_at) >= sinceDate)
@@ -287,12 +300,23 @@ async function listAccounts(token: string) {
   const installs = await gh('/user/installations?per_page=100')
   const list: any[] = installs.data?.installations ?? []
   const accounts = await pool(list, CONCURRENCY, async (inst) => {
-    const r = await gh(`/user/installations/${inst.id}/repositories?per_page=1`)
+    const repos: { fullName: string; name: string; private: boolean; pushedAt: string | null }[] = []
+    for (let page = 1; page <= 5; page++) {
+      const r = await gh(`/user/installations/${inst.id}/repositories?per_page=100&page=${page}`)
+      const batch: any[] = r.data?.repositories ?? []
+      for (const repo of batch) {
+        repos.push({ fullName: repo.full_name, name: repo.name, private: !!repo.private, pushedAt: repo.pushed_at ?? null })
+      }
+      if (batch.length < 100) break
+    }
+    repos.sort((a, b) => (b.pushedAt ?? '').localeCompare(a.pushedAt ?? ''))
     return {
       login: inst.account?.login ?? 'unknown',
       type: inst.account?.type === 'Organization' ? 'organization' : 'personal',
       avatarUrl: inst.account?.avatar_url ?? null,
-      repoCount: typeof r.data?.total_count === 'number' ? r.data.total_count : 0,
+      allRepos: inst.repository_selection === 'all',
+      repoCount: repos.length,
+      repos,
     }
   })
   return { user, accounts }

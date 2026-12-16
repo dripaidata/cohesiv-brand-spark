@@ -39,12 +39,32 @@ export type CompiledMode = "accounts" | "build";
 export const setMode = (mode: CompiledMode) => sessionStorage.setItem(MODE_KEY, mode);
 export const currentMode = (): CompiledMode => (sessionStorage.getItem(MODE_KEY) === "build" ? "build" : "accounts");
 
+export interface ConnectedRepo {
+  fullName: string;
+  name: string;
+  private: boolean;
+  pushedAt: string | null;
+}
+
 export interface ConnectedAccount {
   login: string;
   type: "personal" | "organization";
   avatarUrl: string | null;
+  allRepos: boolean;
   repoCount: number;
+  repos: ConnectedRepo[];
 }
+
+const PICKED_KEY = "drip-compiled-picked";
+export const savePicked = (repos: string[]) => sessionStorage.setItem(PICKED_KEY, JSON.stringify(repos));
+export const savedPicked = (): string[] | null => {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(PICKED_KEY) ?? "null");
+    return Array.isArray(v) ? v.filter((x) => typeof x === "string") : null;
+  } catch {
+    return null;
+  }
+};
 
 export interface AccountsResult {
   user: { login: string; name: string | null; avatarUrl: string | null };
@@ -83,8 +103,9 @@ export function checkState(returned: string | null, fromInstall = false) {
 
 async function finish(code: string, email: string, mode: CompiledMode) {
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const repos = mode === "build" ? savedPicked() ?? undefined : undefined;
   const { data, error } = await supabase.functions.invoke("github-compiled", {
-    body: { action: "finish", code, email, redirectUri: callbackUrl(), tz, mode },
+    body: { action: "finish", code, email, redirectUri: callbackUrl(), tz, mode, repos },
   });
   if (error || !data || data.error) throw new Error(data?.error ?? "Something went wrong");
   return data;

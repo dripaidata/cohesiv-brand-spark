@@ -4,6 +4,7 @@ import Navbar from "@/components/site/Navbar";
 import Footer from "@/components/site/Footer";
 import Seo from "@/components/site/Seo";
 import CompiledStory from "@/components/compiled/CompiledStory";
+import RepoPicker from "@/components/compiled/RepoPicker";
 import { ROUTE_SEO } from "@/seo/routes";
 import {
   checkState,
@@ -11,6 +12,7 @@ import {
   finishCompiled,
   listAccounts,
   rememberedEmail,
+  savePicked,
   setMode,
   startCompiled,
   type AccountsResult,
@@ -94,8 +96,9 @@ const CompiledCallback = () => {
     }
   };
 
-  const buildRecap = async () => {
+  const buildRecap = async (repos: string[]) => {
     try {
+      savePicked(repos);
       setMode("build");
       setPhase("loading");
       const { authorizeUrl } = await startCompiled();
@@ -105,8 +108,6 @@ const CompiledCallback = () => {
       setPhase("error");
     }
   };
-
-  const totalRepos = connected?.accounts.reduce((n, a) => n + a.repoCount, 0) ?? 0;
 
   return (
     <div className="min-h-screen bg-background font-sans">
@@ -121,56 +122,7 @@ const CompiledCallback = () => {
         )}
 
         {phase === "accounts" && connected && (
-          <div className="container-wide max-w-xl">
-            <p className="eyebrow text-[hsl(187_100%_27%)]">Step 2 of 3</p>
-            <h1 className="display-serif mt-4 text-5xl">Connect every account you build in</h1>
-            <p className="mt-4 text-muted-foreground">
-              GitHub connects one account at a time: your personal account and each organization. Add as many as you
-              like, then build your recap. Only commits you authored and pull requests you opened are counted.
-            </p>
-
-            <ul className="mt-8 divide-y divide-border rounded border border-border">
-              {connected.accounts.length === 0 && (
-                <li className="p-4 text-sm text-muted-foreground">No accounts connected yet.</li>
-              )}
-              {connected.accounts.map((a) => (
-                <li key={a.login} className="flex items-center gap-3 p-4">
-                  {a.avatarUrl ? (
-                    <img src={a.avatarUrl} alt="" className="h-8 w-8 rounded" />
-                  ) : (
-                    <div className="h-8 w-8 rounded bg-cyan-soft" />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{a.login}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {a.type === "organization" ? "Organization" : "Personal"} · {a.repoCount}{" "}
-                      {a.repoCount === 1 ? "repo" : "repos"}
-                    </p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <button
-                onClick={pickRepos}
-                className="rounded border border-border px-6 py-3 font-medium transition hover:border-cyan hover:text-cyan"
-              >
-                {connected.accounts.length === 0 ? "Connect an account" : "Add another account"}
-              </button>
-              <button
-                onClick={buildRecap}
-                disabled={totalRepos === 0}
-                className="rounded bg-cyan px-6 py-3 font-medium text-navy-ink transition hover:bg-cyan-glow disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                Build my recap
-              </button>
-            </div>
-            <p className="mt-6 text-xs text-muted-foreground">
-              To change which repos count in an account, choose Add another account and pick that account again.
-              In an organization you don't own, GitHub sends the owner a request to approve first.
-            </p>
-          </div>
+          <RepoPicker accounts={connected.accounts} onAddAccount={pickRepos} onBuild={buildRecap} />
         )}
 
         {phase === "loading" && mode === "build" && (
