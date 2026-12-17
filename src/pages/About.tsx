@@ -84,7 +84,9 @@ const About = () => (
           </div>
           <div className="md:col-span-4 self-end">
             <div className="rounded-sm border border-white/10 bg-white/5 p-6">
-              <img src={logo} alt="Drip AI & Data" className="h-12 w-auto" />
+              <div className="inline-flex rounded-sm bg-white p-3">
+                <img src={logo} alt="Drip AI & Data" className="h-12 w-auto" />
+              </div>
               <dl className="mt-6 space-y-4 text-sm">
                 <div className="border-t border-white/10 pt-3">
                   <dt className="font-mono text-xs uppercase tracking-widest text-primary-foreground/50">Founded</dt>
