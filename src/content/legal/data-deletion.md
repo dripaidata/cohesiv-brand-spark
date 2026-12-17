@@ -1,7 +1,7 @@
 # Data Deletion
 
 **Drip AI & Data LLC**
-**Last updated: December 16, 2026**
+**Last updated: December 17, 2026**
 
 This page explains how to delete data associated with Drip AI & Data products and with our website.
 
@@ -63,7 +63,7 @@ To request deletion, email **danny@dripaidata.com** with the subject line **"Dat
 
 Repo Compiled runs on our website, so we hold the email address you entered, your GitHub username, and your recap statistics. To delete them, email **danny@dripaidata.com** with the subject line **"Data Deletion Request"** and include the email address and GitHub username you used.
 
-To remove its access, uninstall the app in your GitHub settings under Applications, and remove Repo Compiled in your LinkedIn settings under permitted services. Posts you published to LinkedIn stay there until you delete them on LinkedIn.
+We uninstall our GitHub app from your personal account once your recap is made, and from any other account you connected within 24 hours of it being installed. To remove it sooner, uninstall it in your GitHub settings under Applications. For LinkedIn, remove Repo Compiled in your LinkedIn settings under permitted services. Posts you published to LinkedIn stay there until you delete them on LinkedIn.
 
 ---
 

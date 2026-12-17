@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { z } from "zod";
 import { toast } from "sonner";
 import { Github } from "lucide-react";
@@ -13,7 +14,7 @@ const emailSchema = z.string().trim().email("Please enter a valid email").max(25
 
 const steps = [
   { n: "01", title: "Leave your email", body: "So we can send you next year's edition." },
-  { n: "02", title: "Sign in with GitHub", body: "Connect your personal account and any organizations you build in. Pick all repos or just some." },
+  { n: "02", title: "Sign in with GitHub", body: "Connect your personal account and any organizations you build in. Share only the repos you want counted." },
   { n: "03", title: "Get your story", body: "Your year in cards: rhythm, streaks, shipping speed and your builder type." },
 ];
 
@@ -88,6 +89,9 @@ const Compiled = () => {
                 <Github className="h-4 w-4" /> {busy ? "Opening GitHub..." : "Sign in with GitHub"}
               </button>
             </form>
+            <p className="mt-4 max-w-xl text-xs leading-relaxed text-primary-foreground/60">
+              Read-only. We save your email and recap stats, never your code, and disconnect from GitHub when we're done.
+            </p>
           </div>
         </section>
 
@@ -103,25 +107,27 @@ const Compiled = () => {
           </div>
         </section>
 
-        <section className="border-t border-border bg-secondary/40 py-24">
-          <div className="container-wide max-w-3xl">
-            <p className="eyebrow text-[hsl(187_100%_27%)]">What we keep</p>
-            <h2 className="display-serif mt-4 text-4xl">Read-only, and your code stays put.</h2>
-            <ul className="mt-8 space-y-4 text-muted-foreground">
-              <li>
-                <b className="text-foreground">Read-only access</b> to the repos you choose, and nothing else.
-              </li>
-              <li>
-                <b className="text-foreground">We save</b> your email, your GitHub username and your recap stats.
-              </li>
-              <li>
-                <b className="text-foreground">We never save</b> your code, repo names, commit messages or your access
-                key. We cancel the key as soon as your recap is built.
-              </li>
-              <li>
-                You can remove the app any time from your GitHub settings under Applications.
-              </li>
-            </ul>
+        <section className="border-t border-border py-10">
+          <div className="container-wide space-y-2 text-xs leading-relaxed text-muted-foreground">
+            <p>
+              Access is read-only and limited to the repos you share. GitHub puts commit history and code under one
+              permission, so its screen mentions code. We use it to read your commit and pull request activity, and never
+              open your code files.
+            </p>
+            <p>
+              We save your email, GitHub username and recap stats. We don't save your code, repo names, commit messages or
+              access key.
+            </p>
+            <p>
+              We remove our app from your personal account once your recap is made, and from anything else you connected
+              within 24 hours. You can remove it sooner in your GitHub settings under Applications. Only connect work repos
+              if you're allowed to.
+            </p>
+            <p>
+              <Link to="/privacy" className="underline underline-offset-2 hover:text-cyan">Privacy Policy</Link>
+              {" · "}
+              <Link to="/data-deletion" className="underline underline-offset-2 hover:text-cyan">Delete your data</Link>
+            </p>
           </div>
         </section>
       </main>

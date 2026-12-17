@@ -37,6 +37,18 @@ export interface CompiledResult {
   year: number;
   user: { login: string; name: string | null; avatarUrl: string | null };
   stats?: CompiledStats;
+  // Optional, so the page still works until the backend is redeployed.
+  connections?: Connection[];
+  saved?: boolean;
+  /** True when the backend can uninstall the app itself, so anything not removed yet will be within 24 hours. */
+  autoDisconnect?: boolean;
+}
+
+/** An account the app was installed on, and the GitHub page where this person could uninstall it. */
+export interface Connection {
+  login: string;
+  manageUrl: string | null;
+  removed: boolean;
 }
 
 const STATE_KEY = "drip-compiled-state";

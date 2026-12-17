@@ -1,3 +1,4 @@
+import { generateKeyPairSync } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -12,6 +13,13 @@ if (!process.env.E2E_LOG) {
   process.env.E2E_LOG = path.join(tmpdir(), `compiled-e2e-${process.pid}.jsonl`);
   writeFileSync(process.env.E2E_LOG, "");
 }
+
+// A throwaway key in the format GitHub gives out, with its line breaks flattened as a secrets form might.
+const appKey = generateKeyPairSync("rsa", {
+  modulusLength: 2048,
+  publicKeyEncoding: { type: "spki", format: "pem" },
+  privateKeyEncoding: { type: "pkcs1", format: "pem" },
+});
 
 export default defineConfig({
   testDir: "./e2e",
@@ -31,6 +39,8 @@ export default defineConfig({
         E2E_LOG: process.env.E2E_LOG,
         GITHUB_CLIENT_ID: "test-client",
         GITHUB_CLIENT_SECRET: "test-only",
+        GITHUB_APP_PRIVATE_KEY: appKey.privateKey.trim().replace(/\n/g, " "),
+        E2E_APP_PUBLIC_KEY: appKey.publicKey,
         LINKEDIN_CLIENT_ID: "li-client",
         LINKEDIN_CLIENT_SECRET: "test-only",
         COMPILED_ALLOWED_ORIGINS: SITE,

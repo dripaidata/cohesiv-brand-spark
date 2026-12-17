@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { toPng } from "html-to-image";
 import { zipSync } from "fflate";
 import LinkedInShare, { type RenderedCard } from "@/components/compiled/LinkedInShare";
+import RemoveAccess from "@/components/compiled/RemoveAccess";
 import logo from "@/assets/logo-full.png";
 import {
   MONTHS,
@@ -615,10 +616,15 @@ const CompiledStory = ({ data }: { data: CompiledResult }) => {
         ))}
       </div>
 
-      <div className="container-wide flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">
-          We saved this recap and your email. Never your code or your GitHub access.
-        </p>
+      <div className="container-wide flex items-center justify-between gap-6">
+        <div>
+          <p className="text-xs text-muted-foreground">
+            {data.saved === false
+              ? "We couldn't save this recap on our side, so download any cards you want to keep."
+              : "We saved your recap stats, GitHub username and email. Never your code or your GitHub access key."}
+          </p>
+          <RemoveAccess connections={data.connections} autoDisconnect={data.autoDisconnect} />
+        </div>
         <div className="flex gap-2">
           <button onClick={() => scroll(-1)} aria-label="Previous card" className="rounded border border-border p-2 hover:border-cyan">
             <ChevronLeft className="h-5 w-5" />

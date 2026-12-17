@@ -3,8 +3,11 @@
 //
 // The sign-in code says which case to play: "good-<n>" (one personal account),
 // "good-<n>-org" (an organization too), "good-<n>-none" (app not installed),
+// "good-<n>-stuck" (GitHub fails to uninstall the app),
 // "badsecret" (our setup is wrong). Anything else, or a reused code, is expired.
 // For LinkedIn: "li-<n>" works, "li-<n>-denied" lacks permission to post.
+
+import { createVerify } from 'node:crypto'
 
 const LOG = Deno.env.get('E2E_LOG')!
 const year = new Date().getUTCMonth() === 0 ? new Date().getUTCFullYear() - 1 : new Date().getUTCFullYear()
@@ -29,9 +32,16 @@ const repo = (owner: string, name: string, language: string) => ({
 const REPOS: Record<string, ReturnType<typeof repo>[]> = {
   '1': [repo('octocat', 'alpha', 'TypeScript'), repo('octocat', 'beta', 'Python')],
   '2': [repo('acme', 'gamma', 'Go')],
+  '3': [repo('octocat', 'alpha', 'TypeScript')],
 }
 // Commits per repo, so a recap's total shows exactly which repos were counted.
 const COMMITS: Record<string, number> = { 'octocat/alpha': 5, 'octocat/beta': 20, 'acme/gamma': 100 }
+
+const realConsoleError = console.error
+console.error = (...args: unknown[]) => {
+  log({ type: 'error-log', text: args.map(String).join(' ') })
+  realConsoleError(...args)
+}
 
 const realFetch = globalThis.fetch
 globalThis.fetch = async (input, init) => {
@@ -49,16 +59,39 @@ globalThis.fetch = async (input, init) => {
   }
 
   if (url.hostname === 'api.github.com') {
-    if (init?.method === 'DELETE' && url.pathname.endsWith('/token')) {
-      log({ type: 'revoked' })
+    const cancelled = url.pathname.match(/^\/applications\/test-client\/(token|grant)$/)
+    if (init?.method === 'DELETE' && cancelled) {
+      log({ type: 'revoked', what: cancelled[1], token: JSON.parse(bodyText).access_token })
       return reply(null, 204)
+    }
+    if (url.pathname === '/app' || url.pathname.startsWith('/app/')) {
+      // Only a correctly signed, short-lived note from the app itself is accepted.
+      const [head, claims, signature] = (headers.get('authorization') ?? '').replace('Bearer ', '').split('.')
+      const signed = createVerify('RSA-SHA256').update(`${head}.${claims}`).verify(Deno.env.get('E2E_APP_PUBLIC_KEY')!, signature ?? '', 'base64url')
+      const { iss, iat, exp } = JSON.parse(atob(claims.replace(/-/g, '+').replace(/_/g, '/')))
+      const now = Date.now() / 1000
+      if (!signed || iss !== 'test-client' || iat > now || exp < now || exp > now + 600) return reply({ message: 'Bad credentials' }, 401)
+      if (url.pathname === '/app') return reply({ slug: 'drip-code-wrapped' })
+      if (url.pathname === '/app/installations') {
+        const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString()
+        return reply([{ id: 901, created_at: hoursAgo(1) }, { id: 902, created_at: hoursAgo(13) }, { id: 903, created_at: hoursAgo(50) }])
+      }
+      const id = Number(url.pathname.split('/').pop())
+      if (init?.method !== 'DELETE') return reply({}, 404)
+      if (id === 3) return reply({ message: 'Server Error' }, 500)
+      log({ type: 'uninstalled', id })
+      return reply({}, id === 903 ? 404 : 202)
     }
     const token = headers.get('authorization')?.replace('Bearer ', '') ?? ''
     if (!token.startsWith('token-good-')) return reply({ message: 'Bad credentials' }, 401)
     if (url.pathname === '/user') return reply({ login: 'octocat', name: 'Octo Cat', avatar_url: null })
     if (url.pathname === '/user/installations') {
-      const personal = { id: 1, repository_selection: 'all', account: { login: 'octocat', type: 'User' } }
-      const org = { id: 2, repository_selection: 'all', account: { login: 'acme', type: 'Organization' } }
+      const personal = { id: 1, html_url: 'https://github.com/settings/installations/1', repository_selection: 'all', account: { login: 'octocat', type: 'User' } }
+      const org = { id: 2, html_url: 'https://github.com/organizations/acme/settings/installations/2', repository_selection: 'all', account: { login: 'acme', type: 'Organization' } }
+      const stuck = { ...personal, id: 3, html_url: 'https://github.com/settings/installations/3' }
+      // A friend's personal account this person can see. It is not theirs to disconnect.
+      const friend = { id: 4, html_url: 'https://github.com/settings/installations/4', repository_selection: 'all', account: { login: 'hubot', type: 'User' } }
+      if (token.endsWith('-stuck')) return reply({ installations: [stuck, friend] })
       const installations = token.endsWith('-none') ? [] : token.endsWith('-org') ? [personal, org] : [personal]
       return reply({ installations })
     }
@@ -117,7 +150,10 @@ globalThis.fetch = async (input, init) => {
   }
 
   if (url.hostname === 'db.test') {
-    log({ type: 'saved', path: url.pathname, row: JSON.parse(bodyText) })
+    const row = JSON.parse(bodyText)
+    // This address plays a database that refuses the row, repeating it in the error as Postgres does.
+    if (row.email.startsWith('savefails')) return reply({ code: '23514', message: 'refused', details: `Failing row contains ${row.email}` }, 400)
+    log({ type: 'saved', path: url.pathname, row })
     return reply(null, 201)
   }
 

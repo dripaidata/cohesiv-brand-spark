@@ -2,7 +2,7 @@
 
 **Drip AI & Data LLC**
 **Effective date: August 5, 2026**
-**Last updated: December 16, 2026**
+**Last updated: December 17, 2026**
 
 Drip AI & Data LLC ("Drip," "we," "us") respects your privacy. This policy explains what information we collect, how we use it, who we share it with, and the choices you have.
 
@@ -64,9 +64,11 @@ Repo Compiled is a feature of our website that builds a recap of your year in co
 
 **What we read but do not save.** With your permission, we read your GitHub profile, the list of accounts and repositories you connect, and commit and pull request activity in the repositories you choose. This includes commit messages, which we check for the names of AI coding tools. We do not save your code, repository names, commit messages, or your GitHub access. We ask GitHub to cancel that access as soon as each step is finished.
 
+**When we disconnect.** We uninstall our GitHub app from your personal account once your recap is made. We uninstall it from any other account you connected, or if you do not finish your recap, within 24 hours of it being installed.
+
 **If you post to LinkedIn.** With your permission, we use your LinkedIn member ID and send LinkedIn the images and text you approved. We do not save your LinkedIn access, your LinkedIn profile, or the post.
 
-**Your controls.** You can remove the GitHub app in your GitHub settings under Applications, remove LinkedIn access in your LinkedIn settings under permitted services, and ask us to delete what we saved by emailing danny@dripaidata.com.
+**Your controls.** You can remove the GitHub app sooner in your GitHub settings under Applications, remove LinkedIn access in your LinkedIn settings under permitted services, and ask us to delete what we saved by emailing danny@dripaidata.com.
 
 ---
 
