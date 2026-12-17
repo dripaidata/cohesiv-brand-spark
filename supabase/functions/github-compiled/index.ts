@@ -20,7 +20,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 
 // Change this whenever this file changes. "start" reports it, and `npm run check:live` compares it
 // with the deployed copy, so a missed redeploy is caught before a person hits it.
-const VERSION = '2026-12-16.3'
+const VERSION = '2026-12-17.1'
 
 const API = 'https://api.github.com'
 const APP_SLUG = Deno.env.get('GITHUB_APP_SLUG') ?? 'drip-code-wrapped'
@@ -138,8 +138,9 @@ Deno.serve(async (req) => {
   try {
     if (body.mode === 'accounts') return json(await listAccounts(token))
     const result = await buildRecap(token, body.tz, body.year, body.repos)
-    if (!result.needsInstall && result.stats) await saveRun(body.email, result)
-    return json(result)
+    if (result.needsInstall || !result.stats) return json(result)
+    const saved = await saveRun(body.email, result)
+    return json({ ...result, saved })
   } catch (_err) {
     return json({ error: 'We could not read your GitHub activity. Please try again.' }, 502)
   } finally {
@@ -150,16 +151,26 @@ Deno.serve(async (req) => {
 async function saveRun(
   email: string,
   result: { user: { login: string }; year: number; stats?: unknown },
-) {
+): Promise<boolean> {
   const url = Deno.env.get('SUPABASE_URL')
   const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
-  if (!url || !key) return
+  if (!url || !key) {
+    console.error('compiled_runs save failed: database settings are missing')
+    return false
+  }
   const db = createClient(url, key, { auth: { persistSession: false } })
-  // A failed save should not cost the person their recap.
-  await db
-    .from('compiled_runs')
-    .insert({ email: email.toLowerCase(), github_login: result.user.login, year: result.year, stats: result.stats })
-    .then(() => undefined, () => undefined)
+  // A failed save should not cost the person their recap. Log only the status and code: the full
+  // error can repeat the row, which holds their email.
+  try {
+    const { error, status } = await db
+      .from('compiled_runs')
+      .insert({ email: email.toLowerCase(), github_login: result.user.login, year: result.year, stats: result.stats })
+    if (!error) return true
+    console.error(`compiled_runs save failed: status ${status}, code ${error.code || 'none'}`)
+  } catch {
+    console.error('compiled_runs save failed: no answer from the database')
+  }
+  return false
 }
 
 async function revokeToken(clientId: string, clientSecret: string, token: string) {
@@ -187,6 +198,12 @@ type Repo = {
   pushed_at: string | null
   fork: boolean
   owner?: { type?: string }
+}
+
+type Installation = {
+  id: number
+  html_url?: string
+  account?: { login?: string; type?: string }
 }
 
 function client(token: string) {
@@ -243,7 +260,13 @@ async function buildRecap(
 
   // Repos this person chose when installing the app.
   const installs = await gh('/user/installations?per_page=100')
-  const installations: { id: number }[] = installs.data?.installations ?? []
+  const installations: Installation[] = installs.data?.installations ?? []
+  // Where each account's access can be removed. Sent to the person's browser, never saved.
+  const connections = installations.map((inst) => ({
+    login: inst.account?.login ?? 'unknown',
+    type: inst.account?.type === 'Organization' ? 'organization' : 'personal',
+    manageUrl: inst.html_url ?? null,
+  }))
   const repoMap = new Map<string, Repo>()
   for (const inst of installations) {
     for (let page = 1; page <= 5; page++) {
@@ -305,7 +328,7 @@ async function buildRecap(
     }
   })
 
-  return { needsInstall: false, user, year, tz, stats: computeStats(commits, prs, reposWithCommits.size, year, tz) }
+  return { needsInstall: false, user, year, tz, connections, stats: computeStats(commits, prs, reposWithCommits.size, year, tz) }
 }
 
 // The accounts (personal and organizations) this person has installed the app on, with repo counts.

@@ -33,6 +33,12 @@ const REPOS: Record<string, ReturnType<typeof repo>[]> = {
 // Commits per repo, so a recap's total shows exactly which repos were counted.
 const COMMITS: Record<string, number> = { 'octocat/alpha': 5, 'octocat/beta': 20, 'acme/gamma': 100 }
 
+const realConsoleError = console.error
+console.error = (...args: unknown[]) => {
+  log({ type: 'error-log', text: args.map(String).join(' ') })
+  realConsoleError(...args)
+}
+
 const realFetch = globalThis.fetch
 globalThis.fetch = async (input, init) => {
   const url = new URL(input instanceof Request ? input.url : String(input))
@@ -57,8 +63,8 @@ globalThis.fetch = async (input, init) => {
     if (!token.startsWith('token-good-')) return reply({ message: 'Bad credentials' }, 401)
     if (url.pathname === '/user') return reply({ login: 'octocat', name: 'Octo Cat', avatar_url: null })
     if (url.pathname === '/user/installations') {
-      const personal = { id: 1, repository_selection: 'all', account: { login: 'octocat', type: 'User' } }
-      const org = { id: 2, repository_selection: 'all', account: { login: 'acme', type: 'Organization' } }
+      const personal = { id: 1, html_url: 'https://github.com/settings/installations/1', repository_selection: 'all', account: { login: 'octocat', type: 'User' } }
+      const org = { id: 2, html_url: 'https://github.com/organizations/acme/settings/installations/2', repository_selection: 'all', account: { login: 'acme', type: 'Organization' } }
       const installations = token.endsWith('-none') ? [] : token.endsWith('-org') ? [personal, org] : [personal]
       return reply({ installations })
     }
@@ -117,7 +123,10 @@ globalThis.fetch = async (input, init) => {
   }
 
   if (url.hostname === 'db.test') {
-    log({ type: 'saved', path: url.pathname, row: JSON.parse(bodyText) })
+    const row = JSON.parse(bodyText)
+    // This address plays a database that refuses the row, repeating it in the error as Postgres does.
+    if (row.email.startsWith('savefails')) return reply({ code: '23514', message: 'refused', details: `Failing row contains ${row.email}` }, 400)
+    log({ type: 'saved', path: url.pathname, row })
     return reply(null, 201)
   }
 

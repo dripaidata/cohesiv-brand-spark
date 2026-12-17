@@ -13,7 +13,7 @@ const emailSchema = z.string().trim().email("Please enter a valid email").max(25
 
 const steps = [
   { n: "01", title: "Leave your email", body: "So we can send you next year's edition." },
-  { n: "02", title: "Sign in with GitHub", body: "Connect your personal account and any organizations you build in. Pick all repos or just some." },
+  { n: "02", title: "Sign in with GitHub", body: "Connect your personal account and any organizations you build in. Share only the repos you want counted." },
   { n: "03", title: "Get your story", body: "Your year in cards: rhythm, streaks, shipping speed and your builder type." },
 ];
 
@@ -112,6 +112,10 @@ const Compiled = () => {
                 <b className="text-foreground">Read-only access</b> to the repos you choose, and nothing else.
               </li>
               <li>
+                <b className="text-foreground">Why GitHub says we can read code:</b> GitHub puts commit history and code
+                under one permission. We ask for it to count your commits. We never open your code files.
+              </li>
+              <li>
                 <b className="text-foreground">We save</b> your email, your GitHub username and your recap stats.
               </li>
               <li>
@@ -119,7 +123,11 @@ const Compiled = () => {
                 key. We cancel the key as soon as your recap is built.
               </li>
               <li>
-                You can remove the app any time from your GitHub settings under Applications.
+                <b className="text-foreground">The app stays installed until you remove it.</b> We link you to the right
+                GitHub page after your recap, or find it any time in your GitHub settings under Applications.
+              </li>
+              <li>
+                <b className="text-foreground">Work repos:</b> only connect them if you're allowed to.
               </li>
             </ul>
           </div>

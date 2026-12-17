@@ -37,6 +37,16 @@ export interface CompiledResult {
   year: number;
   user: { login: string; name: string | null; avatarUrl: string | null };
   stats?: CompiledStats;
+  // Optional, so the page still works until the backend is redeployed.
+  connections?: Connection[];
+  saved?: boolean;
+}
+
+/** An account the app is installed on, and the GitHub page where it can be uninstalled. */
+export interface Connection {
+  login: string;
+  type: "personal" | "organization";
+  manageUrl: string | null;
 }
 
 const STATE_KEY = "drip-compiled-state";

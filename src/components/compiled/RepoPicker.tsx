@@ -149,8 +149,8 @@ const RepoPicker = ({
               )}
               {!a.allRepos && (
                 <p className="border-t border-border px-4 py-2 text-xs text-muted-foreground">
-                  Only the repos you shared with GitHub's install screen show here. To see the rest, add this account
-                  again and choose All repositories.
+                  Only the repos you picked on GitHub show here. To count more, add this account again and pick them
+                  there.
                 </p>
               )}
             </section>
@@ -177,8 +177,8 @@ const RepoPicker = ({
       </div>
       <p className="mt-6 text-xs text-muted-foreground">
         GitHub connects one account at a time: your personal account and each organization. When you add one, choose
-        All repositories and do the picking here. In an organization you don't own, GitHub asks the owner to approve
-        first.
+        "Only select repositories" and pick just the ones you want counted. Only connect work repos if you're allowed
+        to. Some organizations need an owner to approve first.
       </p>
     </div>
   );

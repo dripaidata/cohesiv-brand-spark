@@ -77,14 +77,52 @@ test("email to recap, across two accounts, counting only the picked repos", asyn
   // 100 of the 105 commits are in the organization's repo.
   await expect(page.getByRole("article").filter({ hasText: "Where the work went" })).toContainText("Organizations95%");
   expect(gh.visits).toEqual(["sign-in", "install", "sign-in"]);
+
+  // Each connected account gets a link to the GitHub page where the app is uninstalled.
+  for (const [name, href] of [
+    ["Remove from octocat", "https://github.com/settings/installations/1"],
+    ["Remove from acme", "https://github.com/organizations/acme/settings/installations/2"],
+  ]) {
+    await expect(page.getByRole("link", { name })).toHaveAttribute("href", href);
+    await expect(page.getByRole("link", { name })).toHaveAttribute("target", "_blank");
+  }
+  await expect(page.getByText("We saved your recap stats, GitHub username and email.")).toBeVisible();
   expect(crashes).toEqual([]);
 
   // One recap saved, with no repo names in it, and access cancelled after each of the three visits.
   const saved = logged().filter((l) => l.type === "saved" && l.row.email === email.toLowerCase());
   expect(saved).toHaveLength(1);
   expect(saved[0].row.github_login).toBe("octocat");
-  expect(JSON.stringify(saved[0].row)).not.toMatch(/alpha|beta|gamma|token-/);
+  expect(JSON.stringify(saved[0].row)).not.toMatch(/alpha|beta|gamma|acme|token-/);
   expect(logged().filter((l) => l.type === "revoked").length).toBeGreaterThanOrEqual(3);
+});
+
+test("a failed save still gives the recap, says so, and is logged without the email", async ({ page }) => {
+  await fakeGitHub(page);
+  const before = logged().filter((l) => l.type === "error-log").length;
+  await connect(page, "savefails@example.com");
+  await page.getByRole("button", { name: "Build my recap from 2 repos" }).click();
+  await expect(page.getByText("10 of 10 cards picked.")).toBeVisible();
+  await expect(page.getByText("We couldn't save this recap on our side")).toBeVisible();
+  const errors = logged().filter((l) => l.type === "error-log").slice(before);
+  expect(errors.map((e) => e.text)).toEqual(["compiled_runs save failed: status 400, code 23514"]);
+});
+
+test("a recap from the previous backend still shows a way to remove access", async ({ page }) => {
+  await fakeGitHub(page);
+  await page.route("**/functions/v1/github-compiled", async (route) => {
+    const body = route.request().postDataJSON();
+    if (body?.action !== "finish" || body.mode !== "build") return route.fallback();
+    const response = await route.fetch();
+    const { connections: _c, saved: _s, ...old } = await response.json();
+    return route.fulfill({ response, json: old });
+  });
+  await connect(page);
+  await page.getByRole("button", { name: "Build my recap from 2 repos" }).click();
+  await expect(page.getByRole("link", { name: "Open GitHub settings" })).toHaveAttribute(
+    "href",
+    "https://github.com/settings/installations",
+  );
 });
 
 test("someone who has not installed the app can connect an account", async ({ page }) => {
