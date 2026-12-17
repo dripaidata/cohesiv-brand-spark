@@ -26,3 +26,6 @@ dist-ssr
 # Browser test output
 test-results
 playwright-report
+
+# GitHub app private keys. This repo is public.
+*.pem

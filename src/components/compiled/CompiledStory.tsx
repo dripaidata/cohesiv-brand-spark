@@ -616,12 +616,15 @@ const CompiledStory = ({ data }: { data: CompiledResult }) => {
         ))}
       </div>
 
-      <div className="container-wide flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">
-          {data.saved === false
-            ? "We couldn't save this recap on our side, so download any cards you want to keep."
-            : "We saved your recap stats, GitHub username and email. Never your code or your GitHub access key."}
-        </p>
+      <div className="container-wide flex items-center justify-between gap-6">
+        <div>
+          <p className="text-xs text-muted-foreground">
+            {data.saved === false
+              ? "We couldn't save this recap on our side, so download any cards you want to keep."
+              : "We saved your recap stats, GitHub username and email. Never your code or your GitHub access key."}
+          </p>
+          <RemoveAccess connections={data.connections} autoDisconnect={data.autoDisconnect} />
+        </div>
         <div className="flex gap-2">
           <button onClick={() => scroll(-1)} aria-label="Previous card" className="rounded border border-border p-2 hover:border-cyan">
             <ChevronLeft className="h-5 w-5" />
@@ -631,8 +634,6 @@ const CompiledStory = ({ data }: { data: CompiledResult }) => {
           </button>
         </div>
       </div>
-
-      <RemoveAccess connections={data.connections} />
     </div>
   );
 };

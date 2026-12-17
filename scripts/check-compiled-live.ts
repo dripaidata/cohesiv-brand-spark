@@ -53,6 +53,19 @@ report(
 const nonsense = await call(sites[0], { ...finish, mode: "nonsense" });
 report(nonsense.data.error === "Bad request", "The function understands the accounts and build steps", `Answer: ${nonsense.status} ${nonsense.data.error ?? ""}`);
 
+// Disconnecting. "check" only reads: it uninstalls nothing.
+const ties = await call(sites[0], { action: "check" });
+report(
+  ties.data.canDisconnect === true,
+  "The app can disconnect itself from GitHub accounts",
+  "Check the GITHUB_APP_PRIVATE_KEY secret in Lovable. It should hold the whole .pem file.",
+);
+report(
+  ties.data.canDisconnect === true && ties.data.overdue === false,
+  "No account has stayed connected for more than 24 hours",
+  "The hourly compiled-disconnect-sweep job may not be running. Right after the first release, allow it an hour.",
+);
+
 // LinkedIn sharing. Its secret can't be checked here: LinkedIn rejects a made-up code before it looks at the secret.
 const liSource = readFileSync(new URL("../supabase/functions/linkedin-share/index.ts", import.meta.url), "utf8");
 const liExpected = liSource.match(/^const VERSION = '(.+)'$/m)?.[1];

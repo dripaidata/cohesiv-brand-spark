@@ -3,11 +3,13 @@ import { expect, test, type Page } from "@playwright/test";
 import { unzipSync } from "fflate";
 
 /** What the stand-in GitHub should do the next time the site sends someone there. */
-type GitHub = { suffix: "" | "-org" | "-none"; code?: string; visits: string[] };
+type GitHub = { suffix: "" | "-org" | "-none" | "-stuck"; code?: string; visits: string[] };
 let counter = 0;
 
 const logged = () =>
   readFileSync(process.env.E2E_LOG!, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
+
+const uninstalled = () => logged().filter((l) => l.type === "uninstalled").map((l) => l.id);
 
 /** Plays GitHub's side: checks the link we sent, then returns the person to our site as GitHub does. */
 async function fakeGitHub(page: Page): Promise<GitHub> {
@@ -56,6 +58,7 @@ test("email to recap, across two accounts, counting only the picked repos", asyn
   page.on("pageerror", (e) => crashes.push(e.message));
   const gh = await fakeGitHub(page);
   const email = `Journey${Date.now()}@Example.com`;
+  const before = uninstalled().length;
 
   await connect(page, email);
   await expect(page.getByRole("heading", { name: "Pick what counts" })).toBeVisible();
@@ -78,14 +81,13 @@ test("email to recap, across two accounts, counting only the picked repos", asyn
   await expect(page.getByRole("article").filter({ hasText: "Where the work went" })).toContainText("Organizations95%");
   expect(gh.visits).toEqual(["sign-in", "install", "sign-in"]);
 
-  // Each connected account gets a link to the GitHub page where the app is uninstalled.
-  for (const [name, href] of [
-    ["Remove from octocat", "https://github.com/settings/installations/1"],
-    ["Remove from acme", "https://github.com/organizations/acme/settings/installations/2"],
-  ]) {
-    await expect(page.getByRole("link", { name })).toHaveAttribute("href", href);
-    await expect(page.getByRole("link", { name })).toHaveAttribute("target", "_blank");
-  }
+  // Their own account is disconnected straight away. The organization follows within a day.
+  await expect(page.getByText("We've disconnected from octocat. We'll disconnect from acme within 24 hours.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "acme" })).toHaveAttribute(
+    "href",
+    "https://github.com/organizations/acme/settings/installations/2",
+  );
+  expect(uninstalled().slice(before)).toEqual([1]);
   await expect(page.getByText("We saved your recap stats, GitHub username and email.")).toBeVisible();
   expect(crashes).toEqual([]);
 
@@ -94,7 +96,8 @@ test("email to recap, across two accounts, counting only the picked repos", asyn
   expect(saved).toHaveLength(1);
   expect(saved[0].row.github_login).toBe("octocat");
   expect(JSON.stringify(saved[0].row)).not.toMatch(/alpha|beta|gamma|acme|token-/);
-  expect(logged().filter((l) => l.type === "revoked").length).toBeGreaterThanOrEqual(3);
+  // The first two visits cancel the sign-in. The last also cancels their approval of the app.
+  expect(logged().filter((l) => l.type === "revoked").slice(-3).map((l) => l.what)).toEqual(["token", "token", "grant"]);
 });
 
 test("a failed save still gives the recap, says so, and is logged without the email", async ({ page }) => {
@@ -114,15 +117,41 @@ test("a recap from the previous backend still shows a way to remove access", asy
     const body = route.request().postDataJSON();
     if (body?.action !== "finish" || body.mode !== "build") return route.fallback();
     const response = await route.fetch();
-    const { connections: _c, saved: _s, ...old } = await response.json();
+    const { connections: _c, saved: _s, autoDisconnect: _a, ...old } = await response.json();
     return route.fulfill({ response, json: old });
   });
   await connect(page);
   await page.getByRole("button", { name: "Build my recap from 2 repos" }).click();
-  await expect(page.getByRole("link", { name: "Open GitHub settings" })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: "GitHub settings" })).toHaveAttribute(
     "href",
     "https://github.com/settings/installations",
   );
+});
+
+test("if GitHub can't uninstall the app right away, the recap still works and says when it will happen", async ({ page }) => {
+  const gh = await fakeGitHub(page);
+  gh.suffix = "-stuck";
+  const before = uninstalled().length;
+  await connect(page);
+  await page.getByRole("button", { name: "Build my recap from 1 repo" }).click();
+  await expect(page.getByText("10 of 10 cards picked.")).toBeVisible();
+  await expect(page.getByText("We'll disconnect from octocat and hubot within 24 hours.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "octocat" })).toHaveAttribute("href", "https://github.com/settings/installations/3");
+  await expect(page.getByRole("link", { name: "hubot" })).toHaveCount(0);
+  expect(uninstalled()).toHaveLength(before);
+});
+
+test("the hourly sweep uninstalls what is due and leaves new connections alone", async ({ request }) => {
+  const call = async (action: string) =>
+    (await request.post("http://127.0.0.1:8091/functions/v1/github-compiled", {
+      data: { action },
+      headers: { "x-forwarded-for": "203.0.113.251" },
+    })).json();
+  const before = uninstalled().length;
+  expect(await call("check")).toEqual({ canDisconnect: true, overdue: true });
+  expect(uninstalled()).toHaveLength(before); // Checking removes nothing.
+  expect(await call("sweep")).toEqual({ ok: true });
+  expect(uninstalled().slice(before).sort()).toEqual([902, 903]);
 });
 
 test("someone who has not installed the app can connect an account", async ({ page }) => {

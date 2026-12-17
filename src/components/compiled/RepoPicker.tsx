@@ -178,7 +178,7 @@ const RepoPicker = ({
       <p className="mt-6 text-xs text-muted-foreground">
         GitHub connects one account at a time: your personal account and each organization. When you add one, choose
         "Only select repositories" and pick just the ones you want counted. Only connect work repos if you're allowed
-        to. Some organizations need an owner to approve first.
+        to. Some organizations need an owner to approve first. We disconnect once your recap is made.
       </p>
     </div>
   );
