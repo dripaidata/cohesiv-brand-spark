@@ -148,7 +148,8 @@ export const ROUTE_SEO = {
     title: "Compiled: your year in code | Drip AI & Data",
     description:
       "Your year in code as a shareable story: when you build, how fast you ship, your longest streak and your builder type. Read-only GitHub access.",
-    noindex: true,
+    changefreq: "monthly",
+    priority: "0.7",
   },
   "/compiled/callback": {
     path: "/compiled/callback",
